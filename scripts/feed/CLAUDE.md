@@ -13,4 +13,7 @@ NSE and its fallbacks → `data/history.json` + `latest.json`. Run by `.github/w
 - Reconcile before writing (net = buy − sell, cross-source agreement). New sources are welcome; verify them against rows we already trust before relying on them (StockeZee matched all 136 NSE-sourced rows).
 - Real rows are never overwritten by a lower-quality source; NSE data replaces a mirror/archive row for the same date.
 - Mirrors are third-party sites: keep request volume tiny (a few GETs per run) and check their terms before commercial use. The durable fix is an NSE-reachable host (self-hosted runner on an Indian IP).
-- `npm run gaps` shows missing weekday sessions (known holidays excluded).
+- `npm run gaps` shows missing weekday sessions (known holidays excluded); today counts only after the 7 PM IST publish time (`expectedLatestSession` in `lib/dates.js`).
+- `npm run consistency` (`scripts/checks/consistency.js`) is the health check: freshness vs the publish calendar, latest.json = newest history row, net = buy − sell, F&O lag, gaps, NSDL age. The data workflow runs it with `--strict` after committing, so a missed session turns the run red.
+- Every exit path of `fetchAndProcessData` must run `backfillMissingFao()`: the mirror path once skipped it and F&O sat stale for a week.
+- GitHub drops scheduled runs at busy times; keep several off-the-hour cron slots plus a next-morning sweep (workflow and `server/jobs/scheduler.js`).

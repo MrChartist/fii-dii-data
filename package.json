@@ -20,6 +20,7 @@
     "test": "node --test test/*.test.js && node scripts/checks/verify_terminal_ui.js",
     "seo": "node seo/audit.js",
     "gaps": "node scripts/checks/gaps.js",
+    "consistency": "node scripts/checks/consistency.js",
     "test:data": "node --test test/data-integrity.test.js"
   },
   "engines": {

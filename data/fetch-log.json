@@ -1,5 +1,18 @@
 [
   {
+    "ts": "2026-12-03T08:30:26.761Z",
+    "success": true,
+    "action": "idle",
+    "reason": "nse_blocked_no_new_sessions"
+  },
+  {
+    "ts": "2026-12-03T08:23:24.493Z",
+    "success": true,
+    "date": "02-Dec-2026",
+    "action": "recovered-mirror",
+    "count": 1
+  },
+  {
     "ts": "2026-12-02T11:27:18.830Z",
     "success": true,
     "action": "idle",
@@ -587,18 +600,6 @@
   },
   {
     "ts": "2026-08-25T13:40:54.394Z",
-    "success": true,
-    "date": "24-Aug-2026",
-    "action": "updated"
-  },
-  {
-    "ts": "2026-08-25T13:25:36.376Z",
-    "success": true,
-    "date": "24-Aug-2026",
-    "action": "updated"
-  },
-  {
-    "ts": "2026-08-25T10:50:16.671Z",
     "success": true,
     "date": "24-Aug-2026",
     "action": "updated"

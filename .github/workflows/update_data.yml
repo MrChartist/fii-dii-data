@@ -2,10 +2,14 @@ name: 📊 Auto-Update FII & DII Data
 
 on:
   schedule:
-    # 12:30 UTC = 6:00 PM IST — NSE publishes data after market close (3:30 PM IST)
-    - cron: '15 10 * * 1-5'   # 3:45 PM IST (Right after market close)
-    - cron: '30 12 * * 1-5'   # 6:00 PM IST (Primary publish window)
-    - cron: '00 13 * * 1-5'   # 6:30 PM IST (Secondary publish window fallback)
+    # NSE publishes cash after ~6 PM IST and F&O later. GitHub delays or silently drops
+    # scheduled runs at busy times (02-Dec-2026 lost both evening runs), so there are
+    # several catch-up slots, off the :00 rush. Runs with nothing new commit nothing.
+    - cron: '37 12 * * 1-5'   # 6:07 PM IST  primary publish window
+    - cron: '13 13 * * 1-5'   # 6:43 PM IST  fallback
+    - cron: '47 14 * * 1-5'   # 8:17 PM IST  catch-up (late cash / F&O)
+    - cron: '41 16 * * 1-5'   # 10:11 PM IST late F&O
+    - cron: '23 2 * * 2-6'    # 7:53 AM IST  next-morning sweep for anything missed
   workflow_dispatch:            # Allow manual trigger from GitHub Actions tab
 
 concurrency:
@@ -49,6 +53,10 @@ jobs:
         if: always()
         run: node scripts/checks/gaps.js | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: 🧭 Check data consistency
+        if: always()
+        run: node scripts/checks/consistency.js | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: 🔎 Verify data integrity
         if: steps.fetch.outcome == 'success'
         run: npm run test:data
@@ -76,3 +84,9 @@ jobs:
           done
           echo "::error::Could not push the data update after 4 attempts"
           exit 1
+
+      - name: 🚨 Fail loudly if the site is behind
+        # After the commit, so good data is never held back. A red run (and GitHub's
+        # failure email) is the alert that a published session is still missing.
+        if: always() && steps.fetch.outcome == 'success'
+        run: node scripts/checks/consistency.js --strict

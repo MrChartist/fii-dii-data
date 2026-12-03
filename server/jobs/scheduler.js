@@ -3,7 +3,8 @@
  * Cron jobs. All expressions are UTC (pinned via CRON_OPTS) — IST = UTC+5:30.
  *   post-market fetch : every 15 min 6:00–9:00 PM IST (smart-skip once cash+F&O are stored)
  *   NSDL sectors      : 10:00 AM IST daily
- *   F&O recovery      : 10:00 PM IST + 8:00 AM IST next morning
+ *   next-morning fetch: 8:00 AM IST (late mirror posts)
+ *   F&O recovery      : 10:00 PM IST + 8:15 AM IST next morning
  *   weekly digest     : Friday 8:00 PM IST
  */
 const cron = require('node-cron');
@@ -72,7 +73,10 @@ function start() {
         .forEach(s => cron.schedule(s, () => runFetchTask('Post-market'), CRON_OPTS));
     cron.schedule('30 4 * * 1-5', runNSDLFetch, CRON_OPTS);
     cron.schedule('30 16 * * 1-5', () => runFaoRecovery('Late-evening'), CRON_OPTS);
-    cron.schedule('30 2 * * 2-6', () => runFaoRecovery('Next-morning'), CRON_OPTS);
+    // Next morning: mirrors sometimes post the evening's cash figures after the 9 PM IST window closes
+    // (02-Dec-2026 stayed missing overnight). The fetch also retries F&O.
+    cron.schedule('30 2 * * 2-6', () => runFetchTask('Next-morning'), CRON_OPTS);
+    cron.schedule('45 2 * * 2-6', () => runFaoRecovery('Next-morning'), CRON_OPTS);
     cron.schedule('30 14 * * 5', async () => {
         console.log(`[${ts()}] Weekly digest starting…`);
         try { await agentRunner.runWeeklyDigest(); }

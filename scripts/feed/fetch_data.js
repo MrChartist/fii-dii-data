@@ -464,6 +464,9 @@ async function fetchAndProcessData() {
             // NSE blocked/unreachable → recover from the public mirrors before giving up
             let recovered = [];
             try { recovered = await recoverFromMirrors(); } catch (e) { console.warn("  ⚠️ Mirror recovery failed:", e.message); }
+            // F&O comes from nsearchives (reachable even when www.nseindia.com is not). This path used to
+            // return before the backfill ran, so F&O went stale for every mirror-recovered session.
+            try { await backfillMissingFao(); } catch (e) { console.warn("  ⚠️ F&O backfill skipped:", e.message); }
             if (recovered.length) {
                 logFetch({ success: true, date: recovered[0].date, action: "recovered-mirror", count: recovered.length });
                 return recovered[0];   // newest recovered session → announced/notified by the caller

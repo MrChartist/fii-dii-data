@@ -499,22 +499,3 @@
   }
   setTimeout(initSSE, 3000);
 
-  // ── PHASE 6: Smooth Number Count-Up Animation ───────────────────────────────
-  function animateValue(element, start, end, duration) {
-    if (!element || isNaN(end)) return;
-    const startTs = performance.now();
-    const isNeg = end < 0;
-    const absEnd = Math.abs(end);
-
-    function step(ts) {
-      const elapsed = ts - startTs;
-      const progress = Math.min(elapsed / duration, 1);
-      // Ease-out cubic
-      const ease = 1 - Math.pow(1 - progress, 3);
-      const current = Math.round(start + (absEnd - start) * ease);
-      element.textContent = (isNeg ? '-' : '+') + '\u20B9' + current.toLocaleString('en-IN') + ' Cr';
-      if (progress < 1) requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  }
-

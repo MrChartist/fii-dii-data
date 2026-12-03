@@ -28,4 +28,4 @@ Indian institutional-flow dashboard: FII/FPI + DII cash flows, F&O participant O
 7. **Leave it tidier.** Remove dead code you find; mention anything bigger in the summary.
 
 ## Commands
-`npm start` · `npm test` · `npm run seo` · `npm run gaps` · `npm run fetch` · `npm run agent:all` · `node scripts/backfill/backfill_net_archives.js --dry`
+`npm start` · `npm test` · `npm run seo` · `npm run consistency` (is the site showing the newest published session? do the data files agree?) · `npm run gaps` · `npm run fetch` · `npm run agent:all` · `node scripts/backfill/backfill_net_archives.js --dry`

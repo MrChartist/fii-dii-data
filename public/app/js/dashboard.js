@@ -224,7 +224,12 @@ let yearlyData = [
 function fC(v) { return (v>0?'pos':'neg'); }
 // Net-only sessions (d.p): the archives publish net but not gross buy/sell — show "—", never a fake 0
 const NA_CELL = '<td colspan="2" class="na-gross" title="Gross buy/sell was not published for this session; net figures are verified against independent archives">—</td>';
-function fmt(v) { return (v>0?'+':(v<0?'-':'')) + '₹' + Math.abs(v).toLocaleString('en-IN') + ' Cr'; }
+/* One rupee-crore format everywhere. Session figures keep NSE's 2 decimals (never "1,288.4");
+   aggregates are rounded by the caller (fmt(Math.round(sum))) and print as whole crores. */
+function fmt(v) {
+  const n = Math.abs(v), dp = Number.isInteger(n) ? 0 : 2;
+  return (v>0?'+':(v<0?'-':'')) + '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }) + ' Cr';
+}
 /* Escape untrusted strings (LLM output, scraped sector names, API errors)
    before they reach an innerHTML sink */
 function escapeHtml(s) {
@@ -595,8 +600,6 @@ function applyFreshness() {
   if (!window.MCFresh || !dailyData.length || dailyData[0].d === 'N/A') return;
   const f = MCFresh.assess(dailyData[0].d);
   document.documentElement.setAttribute('data-feed', f.status);
-  const pill = document.getElementById('sPill');
-  if (pill) pill.setAttribute('data-feed', f.status);
   const bar = document.getElementById('mcStale');
   if (bar) {
     if (f.status === 'stale') {
@@ -654,7 +657,7 @@ function renderDashboard() {
     stBorder.style.backgroundSize = '200% 200%';
     stVal.innerText = `${streakCount} Day${streakCount > 1 ? 's' : ''} ${sType === 'sell' ? 'Selling' : 'Buying'}`;
     stVal.style.color = stColor;
-    stVol.innerText = fmt(sVol);
+    stVol.innerText = fmt(Math.round(sVol));
     stVol.style.color = stColor;
   }
 
@@ -680,7 +683,7 @@ function renderDashboard() {
     diiStBorder.style.backgroundSize = '200% 200%';
     diiStVal.innerText = `${diiStreakCount} Day${diiStreakCount > 1 ? 's' : ''} ${diiSType === 'sell' ? 'Selling' : 'Buying'}`;
     diiStVal.style.color = diiColor;
-    diiStVol.innerText = fmt(diiSVol);
+    diiStVol.innerText = fmt(Math.round(diiSVol));
     diiStVol.style.color = diiColor;
   }
 
@@ -717,26 +720,32 @@ function renderDashboard() {
     const fn = latest.fn;
     let label, cls;
     let tone, tip;
-    if      (fn <= -10000) { label = 'Bearish: Heavy FII Selling'; cls = 'mb-bear'; tone = 'bear'; tip = 'FII net selling above ₹10,000 Cr in a day = Bearish for Indian equities'; }
-    else if (fn <=  -3000) { label = 'Bearish: FII Net Selling'; cls = 'mb-bear'; tone = 'bear'; tip = 'FII net selling = Bearish for Indian equities'; }
-    else if (fn <    3000) { label = 'Neutral: Balanced Flows'; cls = 'mb-neut'; tone = 'neutral'; tip = 'FII flows are small either way = Neutral'; }
-    else if (fn <   10000) { label = 'Bullish: FII Net Buying'; cls = 'mb-bull'; tone = 'bull'; tip = 'FII net buying = Bullish for Indian equities'; }
-    else                   { label = 'Bullish: Heavy FII Buying'; cls = 'mb-bull'; tone = 'bull'; tip = 'FII net buying above ₹10,000 Cr in a day = Bullish for Indian equities'; }
+    // The badge describes the session's FII flow only. The verdict words (Bullish/Neutral/Bearish)
+    // belong to one scale, the 5-session flow score, so the mood bar, Market Strength and the
+    // Recent Sessions "Signal" column can never disagree about the same day.
+    const amt = Math.abs(fn), side = fn >= 0 ? 'buying' : 'selling';
+    const size = amt >= 10000 ? 'Heavy' : amt >= 3000 ? 'Strong' : 'Light';
+    label = `FII: ${size} ${side}`;
+    tone = amt < 3000 ? 'neutral' : fn >= 0 ? 'bull' : 'bear';
+    cls = tone === 'bull' ? 'mb-bull' : tone === 'bear' ? 'mb-bear' : 'mb-neut';
+    tip = `FII net ${side} of ${fmt(fn)} this session (Light < ₹3,000 Cr ≤ Strong < ₹10,000 Cr ≤ Heavy)`;
     badge.className = `mom-badge os-badge ${tone} ${cls}`;
     badge.title = tip;
     badge.innerHTML = `<i class="os-dot"></i>${label}`;
-    // Market Mood summary
+    // Market Mood summary: same score and label as Market Strength and the table's Signal column
     const mood = document.getElementById('osMood');
     if (mood) {
       const mb = document.getElementById('osMoodBadge'), mt = document.getElementById('osMoodText');
-      const word = tone === 'bull' ? 'Bullish' : tone === 'bear' ? 'Bearish' : 'Neutral';
-      mood.className = `os-mood os-${tone}`;
-      mood.title = tip;
-      mb.className = `os-badge ${tone} lg`;
-      mb.innerHTML = `<i class="os-dot"></i>${word}`;
+      const fs = getFlowScore(dailyData);
+      const mtone = /BULL/.test(fs.label) ? 'bull' : /BEAR/.test(fs.label) ? 'bear' : 'neutral';
+      const word = fs.label.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+      mood.className = `os-mood os-${mtone}`;
+      mood.title = '5-session institutional flow score (same as Market Strength)';
+      mb.className = `os-badge ${mtone} lg`;
+      mb.innerHTML = `<i class="os-dot"></i>${escapeHtml(word)}`;
       const vb = v => v >= 0 ? 'bought' : 'sold';
-      const dNote = latest.dn >= 0 ? (latest.fn < 0 ? ', DII support' : '') : (latest.fn < 0 ? ', DIIs also selling' : '');
-      mt.innerHTML = `<strong>Market Mood:</strong> FIIs ${vb(latest.fn)} ₹${Math.abs(Math.round(latest.fn)).toLocaleString('en-IN')} Cr while DIIs ${vb(latest.dn)} ₹${Math.abs(Math.round(latest.dn)).toLocaleString('en-IN')} Cr. ${word} for FIIs${dNote}.`;
+      const dNote = latest.dn >= 0 ? (latest.fn < 0 ? ' DIIs absorbed the FII selling.' : '') : (latest.fn < 0 ? ' DIIs were selling too.' : '');
+      mt.innerHTML = `<strong>Market Mood:</strong> FIIs ${vb(latest.fn)} ₹${Math.abs(Math.round(latest.fn)).toLocaleString('en-IN')} Cr while DIIs ${vb(latest.dn)} ₹${Math.abs(Math.round(latest.dn)).toLocaleString('en-IN')} Cr.${dNote} 5-session flow score ${fs.score}: ${escapeHtml(word)}.`;
     }
   }
 
@@ -1083,9 +1092,10 @@ function renderCommandCenter() {
 
   const recentBody = document.getElementById('cmd-recent-body');
   if (recentBody) {
-    recentBody.innerHTML = dailyData.slice(0, 12).map(d => {
+    // Signal = the 5-session flow score as of that day, so the top row matches Market Strength and the mood bar
+    recentBody.innerHTML = dailyData.slice(0, 12).map((d, i) => {
       const total = d.fn + d.dn;
-      const score = getFlowScore([d, d], 1);
+      const score = getFlowScore(dailyData.slice(i), 5);
       return `<tr onclick="openSession('${escapeHtml(d.d)}')" title="Open this session in Flow Analytics">
         <td>${d.d}</td>
         <td class="${fC(d.fn)}">${fmt(d.fn)}</td>
@@ -1700,35 +1710,14 @@ function getRefreshInterval() {
   const isPublishWindow = isWeekday && istHour >= 17.5 && istHour <= 20; // 5:30 PM - 8:00 PM IST
   return isPublishWindow ? 10 * 60 * 1000 : 30 * 60 * 1000; // 10 min vs 30 min
 }
-let nextRefreshAt = 0;
 let refreshTimer = null;
 
 function scheduleNextRefresh() {
   if (refreshTimer) clearTimeout(refreshTimer);
-  const interval = getRefreshInterval();
-  nextRefreshAt = Date.now() + interval;
-  refreshTimer = setTimeout(() => fetchLiveNSE(false), interval);
-}
-
-/* Live countdown ticker in the status pill */
-function startCountdown() {
-  setInterval(() => {
-    const sTxt = document.getElementById('sTxt');
-    if (!sTxt) return;
-    const pill = document.getElementById('sPill');
-    if (pill && pill.classList.contains('live')) {
-      const sec = Math.max(0, Math.round((nextRefreshAt - Date.now()) / 1000));
-      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
-      const ss = String(sec % 60).padStart(2, '0');
-      sTxt.innerHTML = `LIVE &bull; REFRESH IN ${mm}:${ss}`;
-    }
-  }, 1000);
+  refreshTimer = setTimeout(() => fetchLiveNSE(false), getRefreshInterval());
 }
 
 async function injectLiveRow(d) {
-  const sPill = document.getElementById('sPill');
-  const sTxt  = document.getElementById('sTxt');
-  
   // Parse incoming date and compare with current latest
   const incomingDate = parseNSEDate(d.date);
   const currentDate  = parseNSEDate(dailyData[0].d);
@@ -1749,8 +1738,6 @@ async function injectLiveRow(d) {
     return;
   }
 
-  if (sPill) sPill.className = 'status-pill live';
-  if (sTxt)  sTxt.innerHTML  = `LIVE &bull; ${new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}`;
   renderDashboard();
 }
 
@@ -1811,8 +1798,8 @@ async function fetchLiveNSE(isManual = false) {
 
   /* ── TIER 2: Static fallbacks (GitHub JSON) ── */
   if (!success) {
+    // data/ is not served statically, so the repo copy is the only fallback
     const fallbacks = [
-      './data/latest.json',
       'https://raw.githubusercontent.com/MrChartist/fii-dii-data/main/data/latest.json',
     ];
     for (const src of fallbacks) {
@@ -1835,12 +1822,7 @@ async function fetchLiveNSE(isManual = false) {
   /* ── FAIL ── */
   if (!success) {
     console.warn('[SYNC]  All sources failed — showing local archive.');
-    const sPill = document.getElementById('sPill');
-    const sTxt  = document.getElementById('sTxt');
-    if (sPill) { sPill.className = 'status-pill err'; }
-    const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-    const failMsg = (isManual && isLocal) ? 'SERVER OFFLINE — Run: npm start' : 'LOCAL ARCHIVE';
-    if (sTxt) { sTxt.innerHTML = failMsg; }
+    if (isManual && typeof mcToast === 'function') mcToast('Could not reach the server. Showing the last saved data.');
     scheduleNextRefresh();
   }
 
@@ -2142,32 +2124,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   initCharts();
   renderIsoMatrix3D(); // Standalone 3D matrix render
 
-  // Set status pill to LIVE after successful data load
-  const sPill = document.getElementById('sPill');
-  const sTxt  = document.getElementById('sTxt');
-  if (dailyData && dailyData.length > 0 && dailyData[0].d !== 'N/A') {
-    if (sPill) sPill.className = 'status-pill live';
-    // If the latest session isn't today's, tell users when fresh data lands
-    // instead of leaving them wondering whether the site is broken
-    const istHour = (new Date().getUTCHours() + 5.5) % 24;
-    let pillText = `LIVE &bull; ${dailyData[0].d}`;
-    try {
-      const parsed = parseNSEDate(dailyData[0].d);
-      const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
-      const sameDay = parsed && parsed.getFullYear() === istNow.getUTCFullYear() &&
-        parsed.getMonth() === istNow.getUTCMonth() && parsed.getDate() === istNow.getUTCDate();
-      if (!sameDay && istHour >= 9 && istHour < 18.5) {
-        pillText = `${dailyData[0].d} &bull; today's data ~6 PM IST`;
-      }
-    } catch {}
-    if (sTxt) sTxt.innerHTML = pillText;
-  } else {
-    if (sPill) sPill.className = 'status-pill err';
-    if (sTxt)  sTxt.innerHTML  = 'NSE publishes ~6 PM IST — retry later';
-  }
-
   scheduleNextRefresh();
-  startCountdown();
   switchMainTab('t-hero'); // activate default tab panel
   initTour();
 });
@@ -2413,10 +2370,9 @@ let SECTOR_DATA = [];
 
 let _sectorSortKey = 'aum';
 
+/* NSDL sector sums: whole crores with Indian grouping, same style as every other aggregate */
 function _fmtCr(v) {
-  const abs = Math.abs(v), sign = v >= 0 ? '+' : '-';
-  return abs >= 1000 ? sign + '₹' + (abs / 1000).toFixed(1) + 'K Cr'
-                     : sign + '₹' + abs.toLocaleString('en-IN') + ' Cr';
+  return (v >= 0 ? '+' : '-') + '₹' + Math.round(Math.abs(v)).toLocaleString('en-IN') + ' Cr';
 }
 
 function renderSectors() {

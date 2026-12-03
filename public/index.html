@@ -223,8 +223,8 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 <!-- Last Updated (for search engines) -->
 <meta name="revised" content="2026-10-24">
 <meta name="date" content="2026-10-24">
-<link rel="stylesheet" href="/ui/css/mc.css?v=15">
-<link rel="stylesheet" href="/app/css/mc-dashboard.css?v=9">
+<link rel="stylesheet" href="/ui/css/mc.css?v=16">
+<link rel="stylesheet" href="/app/css/mc-dashboard.css?v=10">
 <!-- Self-hosted (works offline via SW, no CDN dependency); CDN as fallback -->
 <script src="/app/js/mc-freshness.js?v=7"></script>
 <script src="/vendor/chart-3.9.1.min.js"></script>
@@ -266,10 +266,6 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
         <button onclick="fetchLiveNSE(true)" class="hdr-btn" id="btnRefresh">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 019-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg> Force Sync
         </button>
-        <div class="status-pill err" id="sPill">
-          <div class="status-dot"></div>
-          <span id="sTxt">LOADING…</span>
-        </div>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px; position:relative;">
         <button onclick="exportDOM(document.body, 'FIIDII_Full_Dashboard')" class="btn-primary" style="background:var(--t1); color:var(--bg); border:none; padding:8px 16px; border-radius:12px; font-weight:700; font-size:12px; cursor:pointer; transition:0.2s; display:flex; align-items:center; gap:6px;">
@@ -1100,14 +1096,14 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 
 <!-- Libraries -->
 
-<script src="/app/js/dashboard.js?v=2"></script>
+<script src="/app/js/dashboard.js?v=3"></script>
 
 <!-- PWA Service Worker Registration, Installation & Push Notifications -->
-<script src="/app/js/pwa.js?v=2"></script>
+<script src="/app/js/pwa.js?v=3"></script>
 <script src="/ui/js/mc-brand.js?v=6" defer></script>
 <script src="/ui/js/mc-footer.js?v=2" defer></script>
 <script src="/app/js/mc-webmcp.js?v=1" defer></script>
-<script src="/ui/js/mc-ui.js?v=12" defer></script>
+<script src="/ui/js/mc-ui.js?v=13" defer></script>
 <script src="/ui/js/mc-motion.js?v=7" defer></script>
 <script src="/ui/js/mc-charts.js?v=8" defer></script>
 <script src="/ui/js/mc-ranges.js?v=6" defer></script>

@@ -17,7 +17,6 @@
   var NAV = `  <!-- TOP BAR (phones) -->
   <div class="os-topbar" role="banner">
     <a href="/" class="os-topbar-brand mc-topbar-brand" aria-label="Mr. Chartist — ${MCBrand.product.name} home">${MCBrand.lockup({size:'topbar'})}</a>
-    <span class="os-live-chip" data-os-live><i></i><span>Live</span></span>
     <button type="button" class="os-round-btn" onclick="toggleTheme()" aria-label="Toggle light or dark theme">${ICON.moon}</button>
     <a class="os-cta os-cta-sm" href="https://mrchartist.com" target="_blank" rel="noopener">Explore</a>
   </div>
@@ -29,7 +28,6 @@
     ${tabHtml}
     <div class="nav-divider"></div>
     <div class="nav-actions">
-      <span class="os-live-chip" data-os-live title="Data status"><i></i><span>Live</span></span>
       <button onclick="toggleTheme()" class="nav-icon-btn" title="Toggle theme" aria-label="Toggle light or dark theme">${ICON.moon}</button>
       <div class="os-menu" id="navMore">
         <button type="button" class="nav-icon-btn os-menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="More options" title="More">${ICON.more}</button>
@@ -106,15 +104,11 @@
   }
 
   /* ---- 2. Move the old header controls into the single navbar (elements are moved, not recreated) ---- */
-  var movedLive = null;
   function mergeHeader() {
     var src = $('#hdrControls'), navA = $('.tabs-wrap .nav-actions'), pop = $('#navMore .os-menu-pop');
-    var chips = $$('[data-os-live]');
-    if (!src) { chips.forEach(function (c) { c.parentNode.removeChild(c); }); return; }
-    var pill = $('#sPill'), theme = $('#btnTheme');
-    chips.forEach(function (c) { c.parentNode.removeChild(c); });
+    if (!src) return;
+    var theme = $('#btnTheme');
     if (theme && navA) { theme.className = 'nav-icon-btn'; theme.title = 'Toggle theme'; theme.setAttribute('aria-label', 'Toggle theme'); navA.insertBefore(theme, navA.firstChild); var old = $('.tabs-wrap .nav-actions > .nav-icon-btn:not(#btnTheme)'); if (old && !old.classList.contains('os-menu-btn')) old.parentNode.removeChild(old); }
-    if (pill && navA) { pill.classList.add('os-live-pill'); navA.insertBefore(pill, navA.firstChild); movedLive = pill; }
     var order = ['#btnInstall', '#btnNotify', '#btnRefresh'];
     var labels = { '#btnInstall': 'Install app', '#btnNotify': 'Get alerts', '#btnRefresh': 'Force sync' };
     order.forEach(function (sel) { var b = $(sel); if (b && pop) { b.classList.add('os-menu-item'); pop.insertBefore(b, pop.firstChild ? $('.nav-tg-btn', pop) : null); } });
@@ -136,13 +130,13 @@
   }
   initMenu();
 
-  /* ---- 4. Dock: Customise into the More menu (charts.js creates it later); on phones the menu and live pill sit in the top bar ---- */
+  /* ---- 4. Dock: Customise into the More menu (charts.js creates it later); on phones the menu sits in the top bar ---- */
   var mq = window.matchMedia('(max-width: 768px)');
   function dockMenu() {
     var more = $('#navMore'), top = $('.os-topbar'), navA = $('.tabs-wrap .nav-actions');
     if (!more || !top || !navA) return;
-    if (mq.matches) { if (more.parentNode !== top) top.insertBefore(more, $('.os-cta', top)); if (movedLive && movedLive.parentNode !== top) top.insertBefore(movedLive, $('.os-round-btn', top)); }
-    else { if (more.parentNode !== navA) navA.insertBefore(more, $('.os-cta', navA)); if (movedLive && movedLive.parentNode !== navA) navA.insertBefore(movedLive, navA.firstChild); }
+    if (mq.matches) { if (more.parentNode !== top) top.insertBefore(more, $('.os-cta', top)); }
+    else { if (more.parentNode !== navA) navA.insertBefore(more, $('.os-cta', navA)); }
     dockCust();
   }
   function dockCust() {
@@ -305,24 +299,7 @@
     else if (k === '?') { window.mcToast('Shortcuts: 1-5 sections · t theme · / search · ? help'); }
   });
 
-  /* ---- 10. Sync notice: when live NSE sync fails, say so and offer a retry ---- */
-  function initNotice() {
-    var pill = $('#sPill'), txt = $('#sTxt'); if (!pill || !txt) return;
-    var bar = doc.createElement('div'); bar.className = 'mc-notice'; bar.hidden = true; bar.setAttribute('role', 'status');
-    bar.innerHTML = '<span>Live NSE sync is unavailable right now. You are seeing the last saved archive.</span><button type="button" class="mc-btn sm">Retry</button>';
-    bar.querySelector('button').addEventListener('click', function () { if (typeof window.fetchLiveNSE === 'function') window.fetchLiveNSE(true); });
-    var tk = $('#marketTicker'); if (tk && tk.parentNode) tk.parentNode.insertBefore(bar, tk.nextSibling); else doc.body.insertBefore(bar, doc.body.firstChild);
-    function sync() { var t = (txt.textContent || '').toUpperCase(); bar.hidden = !(pill.classList.contains('err') && /ARCHIVE|OFFLINE/.test(t)); }
-    new MutationObserver(sync).observe(pill, { attributes: true, childList: true, subtree: true, characterData: true }); sync();
-  }
-  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', initNotice); else initNotice();
-
-  /* ---- 11. Status tooltip + iOS "Add to Home Screen" hint (Safari has no install prompt) ---- */
-  function initStatusTitle() {
-    var pill = $('#sPill'), txt = $('#sTxt'); if (!pill || !txt) return;
-    function sync() { var t = (txt.textContent || '').replace(/\s+/g, ' ').trim(); if (t) pill.title = t.charAt(0) + t.slice(1).toLowerCase(); }
-    new MutationObserver(sync).observe(txt, { childList: true, characterData: true, subtree: true }); sync();
-  }
+  /* ---- 10. iOS "Add to Home Screen" hint (Safari has no install prompt) ---- */
   function initIosHint() {
     try {
       var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -337,7 +314,7 @@
       doc.body.appendChild(h);
     } catch (e) {}
   }
-  if (doc.readyState === 'loading') { doc.addEventListener('DOMContentLoaded', initStatusTitle); doc.addEventListener('DOMContentLoaded', initIosHint); } else { initStatusTitle(); initIosHint(); }
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', initIosHint); else initIosHint();
 })();
 
 /* F&O Snapshot: one verdict badge + a clear stale-data notice (additive, reads existing text only) */
