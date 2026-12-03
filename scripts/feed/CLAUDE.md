@@ -17,3 +17,12 @@ NSE and its fallbacks → `data/history.json` + `latest.json`. Run by `.github/w
 - `npm run consistency` (`scripts/checks/consistency.js`) is the health check: freshness vs the publish calendar, latest.json = newest history row, net = buy − sell, F&O lag, gaps, NSDL age. The data workflow runs it with `--strict` after committing, so a missed session turns the run red.
 - Every exit path of `fetchAndProcessData` must run `backfillMissingFao()`: the mirror path once skipped it and F&O sat stale for a week.
 - GitHub drops scheduled runs at busy times; keep several off-the-hour cron slots plus a next-morning sweep (workflow and `server/jobs/scheduler.js`).
+
+## Self-healing (why a published session cannot stay missing)
+Layered so any single failure is covered by another; `test/self-heal.test.js` pins each layer.
+1. **Live server watchdog** (`server/services/watchdog.js`, every 30 min + at boot): behind → `sync_repo.js` pulls the Action's committed rows → still behind → full fetch. F&O lag → F&O retry. Backs off after 3 h.
+2. **GitHub watchdog** (`.github/workflows/data_watchdog.yml`, hourly): committed data behind → dispatches the update workflow.
+3. **Browser** (`pullNewerFromRepo()` in `dashboard.js`): server behind the calendar → shows the repo's newer session.
+4. **Alerts:** the update workflow fails (`consistency --strict`) and `/health/data` returns 503 while behind. Point an uptime monitor at `/health/data`.
+5. **Holidays** come from NSE's official calendar (`fetch_holidays.js`, daily on server + every workflow run), so a holiday is never "behind". The `calendar` check warns if the current year's list is missing.
+`sync_repo.js` never downgrades a row: NSE > mirror > net-only archive; estimates never travel.

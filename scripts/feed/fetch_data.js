@@ -452,21 +452,23 @@ async function recoverFromMirrors(src = { fetchGroww, fetchMoneycontrol }) {
 }
 
 // ── Pipeline ─────────────────────────────────────────────────────────────────
-async function fetchAndProcessData() {
+// deps: test seam for the network calls (defaults are the real ones)
+async function fetchAndProcessData(deps = {}) {
+    const { fetchNSE: nse = fetchNSE, recoverFromMirrors: mirrors = recoverFromMirrors, backfillMissingFao: faoFill = backfillMissingFao } = deps;
     const timestamp = new Date().toISOString();
     console.log(`[${timestamp}] Pipeline started…`);
 
     try {
         let rawCash;
         try {
-            rawCash = await fetchNSE();
+            rawCash = await nse();
         } catch (nseErr) {
             // NSE blocked/unreachable → recover from the public mirrors before giving up
             let recovered = [];
-            try { recovered = await recoverFromMirrors(); } catch (e) { console.warn("  ⚠️ Mirror recovery failed:", e.message); }
+            try { recovered = await mirrors(); } catch (e) { console.warn("  ⚠️ Mirror recovery failed:", e.message); }
             // F&O comes from nsearchives (reachable even when www.nseindia.com is not). This path used to
             // return before the backfill ran, so F&O went stale for every mirror-recovered session.
-            try { await backfillMissingFao(); } catch (e) { console.warn("  ⚠️ F&O backfill skipped:", e.message); }
+            try { await faoFill(); } catch (e) { console.warn("  ⚠️ F&O backfill skipped:", e.message); }
             if (recovered.length) {
                 logFetch({ success: true, date: recovered[0].date, action: "recovered-mirror", count: recovered.length });
                 return recovered[0];   // newest recovered session → announced/notified by the caller
@@ -494,7 +496,7 @@ async function fetchAndProcessData() {
             const until = istToday(), since = new Date(+until - 14 * DAY);
             const gaps = missingSessions(hist.map(r => r.date).filter(d => parseDate(d) >= since), { since, until });
             if (gaps.length) {
-                const back = await recoverFromMirrors();
+                const back = await mirrors();
                 if (back.length) logFetch({ success: true, date: back[0].date, action: "recovered-mirror", count: back.length });
             }
         } catch (e) { console.warn("  ⚠️ Gap recovery skipped:", e.message); }
@@ -502,7 +504,7 @@ async function fetchAndProcessData() {
         // Recover F&O for any recent cash-only rows (NSE publishes it late).
         // Cheap no-op when nothing is missing.
         let filledNow = [];
-        try { filledNow = await backfillMissingFao(); } catch (e) { console.warn("  ⚠️ F&O backfill skipped:", e.message); }
+        try { filledNow = await faoFill(); } catch (e) { console.warn("  ⚠️ F&O backfill skipped:", e.message); }
 
         // Smart skip: check if we already have this exact data.
         // Only trust rows the real pipeline wrote — seeded/estimated rows

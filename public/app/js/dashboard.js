@@ -1741,6 +1741,22 @@ async function injectLiveRow(d) {
   renderDashboard();
 }
 
+/* Server behind the publish calendar → the repo copy may be newer.
+   The server and the GitHub Action fetch independently; whichever got the session,
+   visitors should see it. Rows come from the workflow's validated commit. */
+async function pullNewerFromRepo() {
+  if (!window.MCFresh || !dailyData.length || MCFresh.assess(dailyData[0].d).behind === 0) return false;
+  try {
+    const res = await fetch(`https://raw.githubusercontent.com/MrChartist/fii-dii-data/main/data/latest.json?t=${Date.now()}`, { signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return false;
+    const d = await res.json();
+    if (!(d && d.date && d.fii_net !== undefined && parseNSEDate(d.date) > parseNSEDate(dailyData[0].d))) return false;
+    await injectLiveRow(d);
+    console.log('[SYNC] Newer session from repo:', d.date);
+    return true;
+  } catch (e) { return false; }   // the server copy stands
+}
+
 async function fetchLiveNSE(isManual = false) {
   const btn = document.getElementById('btnRefresh');
   if (isManual && btn) {
@@ -1791,6 +1807,8 @@ async function fetchLiveNSE(isManual = false) {
   } catch (e) {
     console.log('[SYNC] Server fetch failed:', e.message);
   }
+
+  if (success) await pullNewerFromRepo();
 
   /* (A former tier fetched NSE through public third-party CORS proxies from the
      visitor's browser. Removed: it routed visitors' requests through services
@@ -2125,6 +2143,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   renderIsoMatrix3D(); // Standalone 3D matrix render
 
   scheduleNextRefresh();
+  pullNewerFromRepo();      // no wait: renders again only if the repo is ahead
   switchMainTab('t-hero'); // activate default tab panel
   initTour();
 });

@@ -6,6 +6,8 @@
  *   next-morning fetch: 8:00 AM IST (late mirror posts)
  *   F&O recovery      : 10:00 PM IST + 8:15 AM IST next morning
  *   weekly digest     : Friday 8:00 PM IST
+ *   data watchdog     : every 30 min — heals a missing session / F&O (services/watchdog.js)
+ *   holiday calendar  : 9:05 AM IST daily (NSE official list, so holidays are not 'missing')
  */
 const cron = require('node-cron');
 const fs = require('fs');
@@ -15,6 +17,7 @@ const feed = require('../services/feed');
 const pipeline = require('../services/pipeline');
 const { broadcastNotification } = require('../services/push');
 const agentRunner = require('../../agents/runner');
+const { createWatchdog } = require('../services/watchdog');
 
 const CRON_OPTS = { timezone: 'Etc/UTC' };
 const ts = () => new Date().toISOString();
@@ -82,7 +85,14 @@ function start() {
         try { await agentRunner.runWeeklyDigest(); }
         catch (err) { console.error(`[${ts()}] Weekly digest failed:`, err.message); }
     }, CRON_OPTS);
-    console.log('[BOOT] ✅ Cron jobs scheduled (post-market, NSDL, F&O recovery, weekly digest)');
+    const watchdog = createWatchdog({ feed, onNewSession: (d) => pipeline.onNewSession(d) });
+    const guard = (label, fn) => async () => { try { await fn(); } catch (err) { console.error(`[${ts()}] ${label} failed:`, err.message); } };
+    cron.schedule('7,37 * * * *', guard('Watchdog', () => watchdog()), CRON_OPTS);
+    cron.schedule('35 3 * * *', guard('Holiday calendar', () => feed.fetchHolidays()), CRON_OPTS);
+    // Boot: a restart (deploy, crash) must not wait up to 30 min to notice it is behind
+    setTimeout(guard('Holidays at boot', () => feed.fetchHolidays()), 20 * 1000).unref();
+    setTimeout(guard('Watchdog at boot', () => watchdog()), 60 * 1000).unref();
+    console.log('[BOOT] ✅ Cron jobs scheduled (post-market, NSDL, F&O recovery, watchdog, holidays, weekly digest)');
 }
 
 module.exports = { start };

@@ -36,6 +36,12 @@ jobs:
       - name: 📦 Install dependencies
         run: npm ci
 
+      - name: 📅 Refresh NSE holiday calendar
+        # So exchange holidays are never reported as missing sessions. Never blocks the update.
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node scripts/feed/fetch_holidays.js
+
       - name: 📡 Fetch NSE FII/DII data
         id: fetch
         run: npm run fetch
@@ -67,7 +73,8 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data/latest.json data/history.json data/fetch-log.json public/sitemap.xml \
-            data/sector_latest.json data/sector_history.json data/sectors.json data/fpi_daily.json
+            data/sector_latest.json data/sector_history.json data/sectors.json data/fpi_daily.json \
+            data/market_holidays.json
           if git diff --staged --quiet; then
             echo "ℹ️ No new data today (market likely closed)."
             exit 0

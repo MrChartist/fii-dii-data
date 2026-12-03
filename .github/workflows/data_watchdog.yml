@@ -1,0 +1,51 @@
+name: 🩺 Data Watchdog
+
+# GitHub drops scheduled runs at busy times (02-Dec-2026 lost both evening updates).
+# This cheap hourly check re-runs the update whenever the committed data is behind
+# NSE's publish calendar, so one dropped run can no longer leave a session missing.
+# It makes no third-party requests itself; the update workflow does the fetching.
+on:
+  schedule:
+    - cron: '19 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: data-watchdog
+  cancel-in-progress: true
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write            # to dispatch the update workflow
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 🧭 Check data consistency
+        id: check
+        # No npm install needed: the checker uses only lib/ and node built-ins
+        run: |
+          node scripts/checks/consistency.js | tee -a "$GITHUB_STEP_SUMMARY"
+          if node scripts/checks/consistency.js --json | node -e "const r=JSON.parse(require('fs').readFileSync(0,'utf8'));process.exit(r.some(x=>x.level==='FAIL'||(x.check==='fao-lag'&&x.level==='WARN'))?1:0)"; then
+            echo "heal=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "heal=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 🔁 Re-run the data update
+        if: steps.check.outputs.heal == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh run list --workflow update_data.yml --status in_progress --json databaseId --jq 'length' | grep -qv '^0$'; then
+            echo "An update is already running; leaving it to finish."
+          else
+            gh workflow run update_data.yml --ref "${GITHUB_REF_NAME}"
+            echo "Dispatched update_data.yml" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

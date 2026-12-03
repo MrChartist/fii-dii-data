@@ -16,6 +16,7 @@
  *   fao-lag       F&O participant OI is present for sessions older than one day
  *   gaps          weekday sessions missing in the last 30 days (holidays excluded)
  *   nsdl          NSDL sector file is no more than ~3 weeks old (fortnightly source)
+ *   calendar      NSE's official holiday list covers this year (else a holiday reads as "behind")
  */
 const { readJSON } = require('../../lib/store');
 const D = require('../../lib/dates');
@@ -24,10 +25,11 @@ const NET_TOLERANCE = 0.05;     // ₹ Cr, rounding at source
 const CASH = ['fii_buy', 'fii_sell', 'fii_net', 'dii_buy', 'dii_sell', 'dii_net'];
 const hasFao = r => !!r && ((r.fii_idx_fut_long || 0) !== 0 || (r.fii_idx_fut_short || 0) !== 0);
 
-function run({ now = new Date(), history, latest, holidays, sectors } = {}) {
+function run({ now = new Date(), history, latest, holidays, sectors, calendar } = {}) {
     history = history || readJSON('history.json', []);
     latest = latest === undefined ? readJSON('latest.json', null) : latest;
-    holidays = holidays || new Set(readJSON('market_holidays.json', { dates: [] }).dates || []);
+    const holFile = readJSON('market_holidays.json', { dates: [] });
+    holidays = holidays || new Set(holFile.dates || []);
     sectors = sectors === undefined ? readJSON('sector_latest.json', null) : sectors;
     const out = [];
     const add = (level, check, msg) => out.push({ level, check, msg });
@@ -96,6 +98,15 @@ function run({ now = new Date(), history, latest, holidays, sectors } = {}) {
     else {
         const age = Math.round((+D.istToday(now) - +nsdlD) / D.DAY);
         add(age > 24 ? 'WARN' : 'OK', 'nsdl', `NSDL sectors as of ${nsdlDate} (${age} days old)`);
+    }
+    // ── calendar ──
+    if (calendar !== false) {
+        const year = String(D.istToday(now).getUTCFullYear());
+        const official = (calendar || holFile).official || [];
+        const thisYear = official.filter(d => d.endsWith(year));
+        add(thisYear.length ? 'OK' : 'WARN', 'calendar', thisYear.length
+            ? `${thisYear.length} official NSE holidays for ${year}`
+            : `No official NSE holiday list for ${year}: run node scripts/feed/fetch_holidays.js (holidays would read as missing sessions)`);
     }
     return out;
 }

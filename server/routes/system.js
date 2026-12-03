@@ -3,6 +3,7 @@
 const { sseClients } = require('../services/sse');
 const { getFetchLogs, fetchAndProcessData } = require('../services/feed');
 const pipeline = require('../services/pipeline');
+const consistency = require('../../scripts/checks/consistency');
 module.exports = function mount(app) {
     // Manual trigger — cooldown prevents anonymous callers from hammering NSE
     // (the frontend treats a non-OK response as "already fresh" and reads /api/data)
@@ -37,6 +38,24 @@ module.exports = function mount(app) {
     // Health check
     app.get('/health', (req, res) => {
         res.json({ status: 'ok', ts: new Date().toISOString(), uptime: process.uptime(), memory: Math.round(process.memoryUsage().rss / 1024 / 1024) + 'MB', sseClients: sseClients.size });
+    });
+
+    // Data health for an external uptime monitor: 200 when the site shows the newest published
+    // session and the files agree, 503 otherwise. Outside /api so no key is needed; it exposes
+    // only dates and check names, no figures.
+    app.get('/health/data', (req, res) => {
+        try {
+            const checks = consistency.run();
+            const failing = checks.filter(c => c.level === 'FAIL');
+            res.set('Cache-Control', 'no-store');
+            res.status(failing.length ? 503 : 200).json({
+                status: failing.length ? 'behind' : 'ok',
+                ts: new Date().toISOString(),
+                checks: checks.map(c => ({ check: c.check, level: c.level, msg: c.msg })),
+            });
+        } catch (err) {
+            res.status(500).json({ status: 'error', error: err.message });
+        }
     });
 
     // ── SSE Stream Endpoint ──────────────────────────────────────────────────────

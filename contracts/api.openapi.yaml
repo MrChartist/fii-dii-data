@@ -23,6 +23,7 @@ paths:
   /api/history-full: { get: { summary: Up to 800 sessions, compact keys, responses: { '200': { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CompactSession' } } } } } } } }
   /api/sectors:      { get: { summary: NSDL sector allocation, responses: { '200': { description: ok } } } }
   /api/status:       { get: { summary: Feed health and recent fetch log, responses: { '200': { description: ok } } } }
+  /health/data:      { get: { summary: Data consistency for uptime monitors (no key; dates and check names only), security: [], responses: { '200': { description: newest published session is shown and files agree }, '503': { description: behind or inconsistent; body lists failing checks } } } }
   /api/stream:       { get: { summary: Server-sent events (data-update), responses: { '200': { description: event stream } } } }
   /api/agents/regime: { get: { summary: Market regime agent output, responses: { '200': { description: ok } } } }
   /api/agents/streaks: { get: { summary: FII streak agent output, responses: { '200': { description: ok } } } }
