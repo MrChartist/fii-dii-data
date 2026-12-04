@@ -1,15 +1,14 @@
 [
   {
     "name": "Financial Services",
-    "aumPct": 30.1,
-    "fortnightCr": -883,
-    "oneYearCr": -77110,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.05,
-    "streak": -4,
+    "aumPct": 31.6,
+    "fortnightCr": 43102,
+    "oneYearCr": -33366,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 1.91,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      -642,
       8276,
       5003,
       -2041,
@@ -32,20 +31,20 @@
       -6204,
       -6943,
       -8634,
-      -883
+      -883,
+      43102
     ]
   },
   {
     "name": "Healthcare",
-    "aumPct": 8.1,
-    "fortnightCr": -57,
-    "oneYearCr": -16755,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.01,
-    "streak": -2,
+    "aumPct": 7.8,
+    "fortnightCr": 998,
+    "oneYearCr": -11236,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 0.18,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      -4521,
       -2739,
       -365,
       -2526,
@@ -68,20 +67,20 @@
       2114,
       3,
       -5497,
-      -57
+      -57,
+      998
     ]
   },
   {
     "name": "Automobile and Auto Components",
-    "aumPct": 7.3,
-    "fortnightCr": -1098,
-    "oneYearCr": -31147,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.23,
-    "streak": -5,
+    "aumPct": 7.4,
+    "fortnightCr": 7551,
+    "oneYearCr": -25329,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 1.43,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      1733,
       1560,
       -593,
       -385,
@@ -104,20 +103,20 @@
       -2670,
       -3542,
       -6533,
-      -1098
+      -1098,
+      7551
     ]
   },
   {
     "name": "Capital Goods",
-    "aumPct": 6.9,
-    "fortnightCr": -825,
-    "oneYearCr": 8587,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.18,
-    "streak": -4,
+    "aumPct": 6.6,
+    "fortnightCr": -3781,
+    "oneYearCr": 3314,
+    "lastDate": "Nov302026",
+    "flowPctAuc": -0.8,
+    "streak": -5,
     "fortnights": 24,
     "historyCr": [
-      1492,
       -851,
       169,
       788,
@@ -140,56 +139,20 @@
       -108,
       -1353,
       -3886,
-      -825
-    ]
-  },
-  {
-    "name": "Information Technology",
-    "aumPct": 6.6,
-    "fortnightCr": 10915,
-    "oneYearCr": -16904,
-    "lastDate": "Nov152026",
-    "flowPctAuc": 2.54,
-    "streak": 2,
-    "fortnights": 24,
-    "historyCr": [
-      -4036,
-      -1927,
-      -267,
-      -4873,
-      -921,
-      -3331,
-      4457,
-      -2075,
-      240,
-      -10956,
-      -5993,
-      -611,
-      -1325,
-      -2887,
-      -1643,
-      -733,
-      60,
-      3298,
-      2530,
-      1573,
-      -960,
-      -38,
-      2599,
-      10915
+      -825,
+      -3781
     ]
   },
   {
     "name": "Oil, Gas & Consumable Fuels",
-    "aumPct": 6.3,
-    "fortnightCr": -970,
-    "oneYearCr": -7271,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.24,
-    "streak": -5,
+    "aumPct": 6.4,
+    "fortnightCr": 2036,
+    "oneYearCr": -5963,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 0.44,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      728,
       1086,
       8043,
       2992,
@@ -212,20 +175,56 @@
       -2385,
       -4469,
       -3680,
-      -970
+      -970,
+      2036
+    ]
+  },
+  {
+    "name": "Information Technology",
+    "aumPct": 5.9,
+    "fortnightCr": 5080,
+    "oneYearCr": -7788,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 1.2,
+    "streak": 3,
+    "fortnights": 24,
+    "historyCr": [
+      -1927,
+      -267,
+      -4873,
+      -921,
+      -3331,
+      4457,
+      -2075,
+      240,
+      -10956,
+      -5993,
+      -611,
+      -1325,
+      -2887,
+      -1643,
+      -733,
+      60,
+      3298,
+      2530,
+      1573,
+      -960,
+      -38,
+      2599,
+      10915,
+      5080
     ]
   },
   {
     "name": "Telecommunication",
-    "aumPct": 5.7,
-    "fortnightCr": 11065,
-    "oneYearCr": -7249,
-    "lastDate": "Nov152026",
-    "flowPctAuc": 2.97,
-    "streak": 1,
+    "aumPct": 5.6,
+    "fortnightCr": 7570,
+    "oneYearCr": 1238,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 1.88,
+    "streak": 2,
     "fortnights": 24,
     "historyCr": [
-      -917,
       73,
       2087,
       9413,
@@ -248,20 +247,20 @@
       -991,
       -2423,
       -3928,
-      11065
+      11065,
+      7570
     ]
   },
   {
     "name": "Consumer Services",
     "aumPct": 4.4,
-    "fortnightCr": -662,
-    "oneYearCr": -3282,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.23,
-    "streak": -2,
+    "fortnightCr": 6519,
+    "oneYearCr": 3351,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 2.06,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      -114,
       -1785,
       -1677,
       -2918,
@@ -284,20 +283,20 @@
       422,
       1911,
       -1931,
-      -662
+      -662,
+      6519
     ]
   },
   {
     "name": "Fast Moving Consumer Goods",
     "aumPct": 3.9,
-    "fortnightCr": -1559,
-    "oneYearCr": -51021,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.61,
-    "streak": -6,
+    "fortnightCr": 3042,
+    "oneYearCr": -44869,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 1.09,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      -3110,
       -2992,
       -1267,
       -2042,
@@ -320,20 +319,20 @@
       -2029,
       -972,
       -8172,
-      -1559
+      -1559,
+      3042
     ]
   },
   {
     "name": "Metals & Mining",
-    "aumPct": 3.9,
-    "fortnightCr": -904,
-    "oneYearCr": 16709,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.35,
-    "streak": -4,
+    "aumPct": 3.8,
+    "fortnightCr": 267,
+    "oneYearCr": 16530,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 0.1,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      446,
       1395,
       1752,
       -109,
@@ -356,20 +355,20 @@
       -681,
       -2322,
       -3693,
-      -904
+      -904,
+      267
     ]
   },
   {
     "name": "Power",
-    "aumPct": 3.6,
-    "fortnightCr": -765,
-    "oneYearCr": -11661,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.32,
-    "streak": -9,
+    "aumPct": 3.4,
+    "fortnightCr": 705,
+    "oneYearCr": -10370,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 0.29,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      -586,
       1103,
       -138,
       -2512,
@@ -392,20 +391,20 @@
       -1653,
       -570,
       -1732,
-      -765
+      -765,
+      705
     ]
   },
   {
     "name": "Services",
-    "aumPct": 2.9,
-    "fortnightCr": 658,
-    "oneYearCr": 8020,
-    "lastDate": "Nov152026",
-    "flowPctAuc": 0.35,
-    "streak": 6,
+    "aumPct": 2.8,
+    "fortnightCr": 2633,
+    "oneYearCr": 11875,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 1.29,
+    "streak": 7,
     "fortnights": 24,
     "historyCr": [
-      -1222,
       234,
       -21,
       -673,
@@ -428,20 +427,20 @@
       905,
       1397,
       262,
-      658
+      658,
+      2633
     ]
   },
   {
     "name": "Consumer Durables",
-    "aumPct": 2.6,
-    "fortnightCr": -402,
-    "oneYearCr": 2289,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.23,
-    "streak": -4,
+    "aumPct": 2.7,
+    "fortnightCr": 1091,
+    "oneYearCr": 6681,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 0.57,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      -3301,
       -213,
       -1543,
       -1379,
@@ -464,20 +463,20 @@
       -397,
       -1508,
       -586,
-      -402
+      -402,
+      1091
     ]
   },
   {
     "name": "Construction",
     "aumPct": 1.8,
-    "fortnightCr": -516,
-    "oneYearCr": 1329,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.44,
-    "streak": -2,
+    "fortnightCr": 2929,
+    "oneYearCr": 3532,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 2.29,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      726,
       641,
       1592,
       -330,
@@ -500,20 +499,20 @@
       930,
       381,
       -1224,
-      -516
+      -516,
+      2929
     ]
   },
   {
     "name": "Chemicals",
     "aumPct": 1.7,
-    "fortnightCr": -862,
-    "oneYearCr": -3676,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.77,
-    "streak": -1,
+    "fortnightCr": -370,
+    "oneYearCr": -3640,
+    "lastDate": "Nov302026",
+    "flowPctAuc": -0.31,
+    "streak": -2,
     "fortnights": 24,
     "historyCr": [
-      -406,
       -316,
       -608,
       -518,
@@ -536,20 +535,20 @@
       228,
       -133,
       41,
-      -862
+      -862,
+      -370
     ]
   },
   {
     "name": "Realty",
     "aumPct": 1.7,
-    "fortnightCr": -438,
-    "oneYearCr": -8589,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.4,
-    "streak": -2,
+    "fortnightCr": 649,
+    "oneYearCr": -7608,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 0.52,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      -332,
       -807,
       1,
       236,
@@ -572,20 +571,20 @@
       -762,
       19,
       -578,
-      -438
+      -438,
+      649
     ]
   },
   {
     "name": "Construction Materials",
-    "aumPct": 1.5,
-    "fortnightCr": -196,
-    "oneYearCr": -8749,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.21,
-    "streak": -5,
+    "aumPct": 1.4,
+    "fortnightCr": 1041,
+    "oneYearCr": -7488,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 1.02,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      -220,
       -94,
       -1198,
       -369,
@@ -608,20 +607,20 @@
       -358,
       -847,
       -564,
-      -196
+      -196,
+      1041
     ]
   },
   {
     "name": "Others",
     "aumPct": 0.5,
-    "fortnightCr": 594,
-    "oneYearCr": 9523,
-    "lastDate": "Nov152026",
-    "flowPctAuc": 2,
-    "streak": 1,
+    "fortnightCr": 2719,
+    "oneYearCr": 11948,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 7.63,
+    "streak": 2,
     "fortnights": 24,
     "historyCr": [
-      294,
       1060,
       338,
       1446,
@@ -644,20 +643,20 @@
       388,
       -1091,
       -372,
-      594
+      594,
+      2719
     ]
   },
   {
     "name": "Textiles",
     "aumPct": 0.3,
-    "fortnightCr": -21,
-    "oneYearCr": -1020,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.1,
-    "streak": -2,
+    "fortnightCr": -98,
+    "oneYearCr": -1079,
+    "lastDate": "Nov302026",
+    "flowPctAuc": -0.47,
+    "streak": -3,
     "fortnights": 24,
     "historyCr": [
-      -39,
       -203,
       -156,
       -186,
@@ -680,20 +679,20 @@
       10,
       636,
       -59,
-      -21
+      -21,
+      -98
     ]
   },
   {
     "name": "Media, Entertainment & Publication",
     "aumPct": 0.2,
-    "fortnightCr": 140,
-    "oneYearCr": -864,
-    "lastDate": "Nov152026",
-    "flowPctAuc": 1.23,
-    "streak": 3,
+    "fortnightCr": 612,
+    "oneYearCr": -345,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 4.66,
+    "streak": 4,
     "fortnights": 24,
     "historyCr": [
-      93,
       87,
       -133,
       -148,
@@ -716,20 +715,20 @@
       -93,
       31,
       252,
-      140
+      140,
+      612
     ]
   },
   {
     "name": "Diversified",
     "aumPct": 0,
-    "fortnightCr": -16,
-    "oneYearCr": -200,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -0.49,
-    "streak": -1,
+    "fortnightCr": -8,
+    "oneYearCr": -22,
+    "lastDate": "Nov302026",
+    "flowPctAuc": -0.22,
+    "streak": -2,
     "fortnights": 24,
     "historyCr": [
-      -186,
       -34,
       -70,
       46,
@@ -752,20 +751,20 @@
       -23,
       115,
       43,
-      -16
+      -16,
+      -8
     ]
   },
   {
     "name": "Forest Materials",
     "aumPct": 0,
-    "fortnightCr": -58,
-    "oneYearCr": -60,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -5.45,
-    "streak": -2,
+    "fortnightCr": -10,
+    "oneYearCr": -55,
+    "lastDate": "Nov302026",
+    "flowPctAuc": -0.95,
+    "streak": -3,
     "fortnights": 24,
     "historyCr": [
-      -15,
       77,
       17,
       -12,
@@ -788,20 +787,20 @@
       7,
       6,
       -50,
-      -58
+      -58,
+      -10
     ]
   },
   {
     "name": "Utilities",
     "aumPct": 0,
-    "fortnightCr": -27,
-    "oneYearCr": 131,
-    "lastDate": "Nov152026",
-    "flowPctAuc": -1.07,
-    "streak": -3,
+    "fortnightCr": 15,
+    "oneYearCr": 135,
+    "lastDate": "Nov302026",
+    "flowPctAuc": 0.53,
+    "streak": 1,
     "fortnights": 24,
     "historyCr": [
-      11,
       1,
       14,
       8,
@@ -824,7 +823,8 @@
       194,
       -33,
       -34,
-      -27
+      -27,
+      15
     ]
   },
   {
@@ -832,7 +832,7 @@
     "aumPct": 0,
     "fortnightCr": 0,
     "oneYearCr": 0,
-    "lastDate": "Nov152026",
+    "lastDate": "Nov302026",
     "flowPctAuc": null,
     "streak": 0,
     "fortnights": 24,
