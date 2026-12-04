@@ -1,5 +1,11 @@
 [
   {
+    "ts": "2026-12-04T22:15:33.665Z",
+    "success": true,
+    "action": "idle",
+    "reason": "nse_blocked_no_new_sessions"
+  },
+  {
     "ts": "2026-12-04T21:32:18.074Z",
     "success": true,
     "action": "idle",
@@ -598,12 +604,6 @@
     "ts": "2026-08-31T17:38:12.739Z",
     "success": true,
     "date": "31-Aug-2026",
-    "action": "updated"
-  },
-  {
-    "ts": "2026-08-28T22:48:40.083Z",
-    "success": true,
-    "date": "28-Aug-2026",
     "action": "updated"
   }
 ]
