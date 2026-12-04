@@ -1,11 +1,11 @@
 {
-  "date": "03-Dec-2026",
-  "fii_buy": 12994.81,
-  "fii_sell": 14090.89,
-  "fii_net": -1096.08,
-  "dii_buy": 16532.23,
-  "dii_sell": 16514.2,
-  "dii_net": 18.03,
+  "date": "04-Dec-2026",
+  "fii_buy": 12452.48,
+  "fii_sell": 12908.79,
+  "fii_net": -456.31,
+  "dii_buy": 16147.01,
+  "dii_sell": 15403.82,
+  "dii_net": 743.19,
   "fii_idx_fut_long": 0,
   "fii_idx_fut_short": 0,
   "fii_idx_fut_net": 0,
@@ -26,7 +26,7 @@
   "fii_idx_put_net": 0,
   "pcr": 0,
   "sentiment_score": 50,
-  "_updated_at": "4 Dec 2026, 12:29 pm IST",
+  "_updated_at": "5 Dec 2026, 2:39 am IST",
   "_source": "mirror-groww",
-  "_cross_checked": true
+  "_cross_checked": false
 }
