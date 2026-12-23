@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
 const { DATA_DIR } = require('../../lib/store');
+const { fetchLargeDeals } = require('../services/large-deals');
 module.exports = function mount(app) {
     // Nifty 50 daily close history (Yahoo proxy, cached 1h) — powers the
     // cumulative-flows-vs-Nifty overlay on the dashboard
@@ -38,42 +39,17 @@ module.exports = function mount(app) {
         }
     });
 
-    // NSE bulk/block deals proxy (cached 30 min). NSE edge-blocks many datacenter
-    // IPs — fail gracefully so the frontend can hide the panel.
+    // NSE bulk/block deals, cached 30 min (services/large-deals.js)
     let _dealsCache = { data: null, ts: 0 };
     app.get('/api/large-deals', async (req, res) => {
         try {
-            if (_dealsCache.data && Date.now() - _dealsCache.ts < 30 * 60 * 1000) {
-                return res.json(_dealsCache.data);
+            if (!_dealsCache.data || Date.now() - _dealsCache.ts >= 30 * 60 * 1000) {
+                _dealsCache = { data: await fetchLargeDeals(), ts: Date.now() };
             }
-            const NSE_HEADERS = {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-                'Accept': '*/*', 'Accept-Language': 'en-US,en;q=0.9',
-                'Referer': 'https://www.nseindia.com/market-data/large-deals'
-            };
-            // Bootstrap cookies from the homepage, then hit the JSON API
-            const home = await axios.get('https://www.nseindia.com/', { headers: NSE_HEADERS, timeout: 10000 });
-            const cookies = (home.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
-            const { data } = await axios.get('https://www.nseindia.com/api/snapshot-capital-market-largedeal', {
-                headers: { ...NSE_HEADERS, Cookie: cookies }, timeout: 10000
-            });
-            const mapDeal = (d) => ({
-                symbol: d.symbol, name: d.name || d.clientName || '', client: d.clientName || '',
-                side: d.buySell || '', qty: d.qty || 0, price: d.watp || d.tradePrice || 0,
-                date: d.date || d.tradeDate || d.mTIMESTAMP || ''
-            });
-            const out = {
-                as_on: data?.as_on_date || null,
-                fetched_at: new Date().toISOString(),
-                bulk: (data?.BULK_DEALS_DATA || []).map(mapDeal),
-                block: (data?.BLOCK_DEALS_DATA || []).map(mapDeal),
-                short: (data?.SHORT_DEALS_DATA || []).map(mapDeal)
-            };
-            _dealsCache = { data: out, ts: Date.now() };
-            res.json(out);
+            res.json(_dealsCache.data);
         } catch (err) {
             if (_dealsCache.data) return res.json(_dealsCache.data); // stale ok
-            res.status(502).json({ error: 'Large deals unavailable (NSE may be blocking this host)', detail: err.message });
+            res.status(502).json({ error: 'Large deals unavailable', detail: err.message });
         }
     });
 

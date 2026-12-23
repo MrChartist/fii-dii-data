@@ -21,7 +21,8 @@ paths:
   /api/data:         { get: { summary: Latest session, security: [{apiKey: []}], responses: { '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }, '404': { description: no data } } } }
   /api/history:      { get: { summary: Last 60 sessions newest-first, responses: { '200': { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Session' } } } } } } } }
   /api/history-full: { get: { summary: Up to 800 sessions, compact keys, responses: { '200': { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CompactSession' } } } } } } } }
-  /api/sectors:      { get: { summary: NSDL sector allocation, responses: { '200': { description: ok } } } }
+  /api/sectors:      { get: { summary: 'NSDL sector allocation; historyCr is net flow per report, periods the matching report dates (DD-Mon-YYYY), both oldest first', responses: { '200': { description: ok } } } }
+  /api/large-deals:  { get: { summary: NSE bulk and block deals for the latest session (bulk or block is null when that file could not be read), responses: { '200': { description: ok }, '502': { description: NSE archive unreachable } } } }
   /api/status:       { get: { summary: Feed health and recent fetch log, responses: { '200': { description: ok } } } }
   /health/data:      { get: { summary: Data consistency for uptime monitors (no key; dates and check names only), security: [], responses: { '200': { description: newest published session is shown and files agree }, '503': { description: behind or inconsistent; body lists failing checks } } } }
   /api/stream:       { get: { summary: Server-sent events (data-update), responses: { '200': { description: event stream } } } }

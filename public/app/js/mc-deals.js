@@ -2,7 +2,7 @@
    Adds filters, search, sortable columns, deal value, summary tiles and incremental rendering on phones. */
 (function () {
   'use strict';
-  var rows = [], filter = 'all', query = '', asOn = '', shown = 0, PAGE = 60;
+  var rows = [], filter = 'all', query = '', asOn = '', unknown = [], shown = 0, PAGE = 60;
   var sort = { key: 'value', dir: 'desc' };
   var $ = function (s) { return document.querySelector(s); };
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -13,7 +13,7 @@
 
   function visible() {
     var q = query.trim().toUpperCase();
-    var list = rows.filter(function (r) { return (filter === 'all' || r.type === filter) && (!q || r.symbol.toUpperCase().indexOf(q) > -1 || String(r.client || '').toUpperCase().indexOf(q) > -1); });
+    var list = rows.filter(function (r) { return (filter === 'all' || is(r, filter)) && (!q || r.symbol.toUpperCase().indexOf(q) > -1 || String(r.client || '').toUpperCase().indexOf(q) > -1); });
     var k = sort.key, dir = sort.dir === 'asc' ? 1 : -1;
     list.sort(function (a, b) {
       var x = a[k], y = b[k];
@@ -26,16 +26,24 @@
   }
   function rowHtml(d) {
     var buy = isBuy(d);
-    return '<tr><td class="dt">' + esc(d.date || asOn || '—') + '</td><td><span class="os-tag ' + (d.type === 'Block' ? 'block' : 'bulk') + '">' + d.type + '</span></td>' +
+    return '<tr><td class="dt">' + esc(d.date || asOn || '—') + '</td><td><span class="os-tag ' + (d.type === 'Block' ? 'block' : 'bulk') + '">' + (d.both ? 'Bulk + Block' : d.type) + '</span></td>' +
       '<td class="sym"><a class="mc-sym" href="https://www.tradingview.com/chart/?symbol=NSE%3A' + encodeURIComponent(d.symbol) + '" target="_blank" rel="noopener" title="Open ' + esc(d.symbol) + ' on TradingView">' + esc(d.symbol) + '</a></td><td class="cli" title="' + esc(d.client) + '">' + esc(d.client) + '</td>' +
       '<td class="' + (buy ? 'pos' : 'neg') + '">' + (buy ? 'Buy' : 'Sell') + '</td>' +
       '<td class="num">' + inr(d.qty) + '</td><td class="num">₹' + inr(d.price) + '</td><td class="num">' + cr(d.value) + '</td></tr>';
   }
+  function is(d, type) { return d.type === type || (d.both && (type === 'Bulk' || type === 'Block')); }
+  /* A trade can be in both NSE lists. Pair identical ones so it is listed and counted once. */
+  function pairUp(bulk, block) {
+    var key = function (d) { return [d.date, d.symbol, d.client, d.side, d.qty, d.price].join('|'); }, open = {};
+    bulk.forEach(function (d) { (open[key(d)] = open[key(d)] || []).push(d); });
+    return bulk.concat(block.filter(function (d) { var m = (open[key(d)] || []).shift(); if (m) m.both = true; return !m; }));
+  }
+  function known(type) { return unknown.indexOf(type) < 0; }
   function render() {
     var list = visible(), card = $('#large-deals-card'), empty = $('#deals-empty'), more = $('#deals-more');
     if (!list.length) {
       card.hidden = true; empty.hidden = false;
-      empty.textContent = rows.length ? (query ? 'No deals match "' + query.trim() + '".' : 'No ' + filter.toLowerCase() + ' deals in the latest list.') : 'No large deals are available right now. NSE publishes them after the session, so please check again later.';
+      empty.textContent = rows.length ? (query ? 'No deals match "' + query.trim() + '".' : known(filter) ? 'No ' + filter.toLowerCase() + ' deals in the latest list.' : filter + ' deals could not be loaded from NSE. Please try again later.') : 'No large deals are available right now. NSE publishes them after the session, so please check again later.';
     } else {
       card.hidden = false; empty.hidden = true;
       var n = Math.min(list.length, shown || PAGE);
@@ -45,17 +53,17 @@
     }
     var th = document.querySelectorAll('.os-deals-table th.sortable');
     for (var i = 0; i < th.length; i++) { var on = th[i].getAttribute('data-sort') === sort.key; th[i].classList.toggle('sorted', on); th[i].classList.toggle('asc', on && sort.dir === 'asc'); th[i].setAttribute('aria-sort', on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'); }
-    var b = rows.filter(function (r) { return r.type === 'Bulk'; }).length;
+    var nb = function (t) { return rows.filter(function (r) { return is(r, t); }).length; }, both = rows.filter(function (r) { return r.both; }).length;
     $('#deals-summary').textContent = rows.length
-      ? rows.length + ' large deals on NSE: ' + b + ' bulk and ' + (rows.length - b) + ' block. Sorted by deal value unless you pick another column.'
+      ? rows.length + ' large deals on NSE: ' + nb('Bulk') + ' bulk and ' + nb('Block') + ' block' + (both ? ', with ' + both + ' on both lists counted once.' : '.') + (unknown.length ? ' ' + unknown[0] + ' deals could not be loaded, so this list is incomplete.' : '')
       : 'Large single-client trades on NSE. They show which stocks big players are buying or selling.';
   }
   function summarise() {
     var box = $('#deals-kpis'); if (!rows.length) { box.hidden = true; return; }
-    var bulk = 0, block = 0, buys = 0, sells = 0, total = 0, top = rows[0];
-    rows.forEach(function (r) { if (r.type === 'Bulk') bulk++; else block++; if (isBuy(r)) buys++; else sells++; total += r.value; if (r.value > top.value) top = r; });
+    var bulk = 0, block = 0, buys = 0, sells = 0, bought = 0, sold = 0, top = rows[0];
+    rows.forEach(function (r) { if (is(r, 'Bulk')) bulk++; if (is(r, 'Block')) block++; if (isBuy(r)) { buys++; bought += r.value; } else { sells++; sold += r.value; } if (r.value > top.value) top = r; });
     $('#dk-count').textContent = rows.length; $('#dk-count-note').textContent = bulk + ' bulk · ' + block + ' block';
-    $('#dk-value').textContent = cr(total);
+    $('#dk-value').innerHTML = '<span class="pos">' + cr(bought) + '</span>'; $('#dk-value-note').textContent = cr(sold) + ' sold';
     $('#dk-side').innerHTML = '<span class="pos">' + buys + '</span> <span style="color:var(--t4)">/</span> <span class="neg">' + sells + '</span>';
     $('#dk-top').textContent = top.symbol; $('#dk-top-note').textContent = cr(top.value) + ' · ' + (isBuy(top) ? 'bought' : 'sold') + ' by ' + (top.client || '').toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); });
     box.hidden = false;
@@ -71,8 +79,8 @@
   }
   function counts() {
     var c = { all: rows.length, Bulk: 0, Block: 0 };
-    rows.forEach(function (r) { c[r.type]++; });
-    document.querySelectorAll('[data-count]').forEach(function (el) { el.textContent = c[el.getAttribute('data-count')] || 0; });
+    rows.forEach(function (r) { if (is(r, 'Bulk')) c.Bulk++; if (is(r, 'Block')) c.Block++; });
+    document.querySelectorAll('[data-count]').forEach(function (el) { var k = el.getAttribute('data-count'); el.textContent = rows.length && known(k) ? c[k] : '–'; });
   }
 
   $('#deals-filter').addEventListener('click', function (e) {
@@ -94,11 +102,12 @@
 
   fetch('/api/large-deals').then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
     if (data) {
-      rows = (data.bulk || []).map(function (d) { d.type = 'Bulk'; return d; })
-        .concat((data.block || []).map(function (d) { d.type = 'Block'; return d; }))
-        .filter(function (d) { return d.symbol; })
-        .map(function (d) { d.qty = Number(d.qty || 0); d.price = Number(d.price || 0); d.value = d.qty * d.price; d.symbol = String(d.symbol); return d; });
+      var prep = function (list, type) {
+        return (list || []).filter(function (d) { return d.symbol; }).map(function (d) { d.type = type; d.qty = Number(d.qty || 0); d.price = Number(d.price || 0); d.value = d.qty * d.price; d.symbol = String(d.symbol); return d; });
+      };
+      rows = pairUp(prep(data.bulk, 'Bulk'), prep(data.block, 'Block'));
       asOn = data.as_on || '';
+      unknown = [['Bulk', data.bulk], ['Block', data.block]].filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; });
       var t = '';
       if (data.fetched_at) { try { t = ' · updated ' + new Date(data.fetched_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST'; } catch (e) {} }
       var chip = $('#ld-date'); if (asOn) { chip.textContent = 'As on ' + asOn + t; chip.hidden = false; }

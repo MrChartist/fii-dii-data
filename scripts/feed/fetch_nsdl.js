@@ -6,6 +6,7 @@
  */
 
 const axios = require('axios');
+const D = require('../../lib/dates');
 const fs = require('fs');
 const path = require('path');
 
@@ -519,10 +520,13 @@ function compileSectorsJson(historyArray) {
     const match = lastDate.match(/(\d{1,2}\s+[A-Za-z]{3}\s+\d{4})/);
     if (match) lastDate = match[1];
     
+    // Report dates matching historyCr (oldest first): some fortnights are missing, so readers must not count back
+    const periods = historyArray.map(e => { const d = _fortnightDate(e.date_code); return d ? D.format(d) : null; }).reverse();
+
     const sectorsJson = KNOWN_SECTORS.map(sectorName => {
         const historyCr = [];
         let oneYearCr = 0;
-        
+
         // Walk history backward (oldest to newest) to build the sparkline chronological array
         for (let i = historyArray.length - 1; i >= 0; i--) {
             const entry = historyArray[i];
@@ -563,6 +567,7 @@ function compileSectorsJson(historyArray) {
             flowPctAuc,
             streak,
             fortnights: historyArray.length,
+            periods,
             historyCr
         };
     });

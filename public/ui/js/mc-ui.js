@@ -8,16 +8,19 @@
     sectors: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>',
     deals: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16v18l-3-2-2.5 2L12 19l-2.5 2L7 19l-3 2z"/><path d="M8 8h8M8 12h8M8 16h4"/></svg>',
     moon: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>',
     more: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>',
   };
+  /* Shows what a tap switches to: sun in dark, moon in light (mc.css .mc-th) */
+  var THEME_ICON = '<span class="mc-th mc-th--sun">' + ICON.sun + '</span><span class="mc-th mc-th--moon">' + ICON.moon + '</span>';
   var TABS = [['t-hero', 'FII/DII', ICON.flows, "switchMainTab('t-hero')"], ['t-fno', 'F&amp;O', ICON.fno, "switchMainTab('t-fno')"], ['t-matrix', 'Analytics', ICON.analytics, "switchMainTab('t-matrix')"], ['t-sector', 'Sectors', ICON.sectors, "switchMainTab('t-sector'); renderSectors(); renderSectorChart();"]];
   var tabHtml = TABS.map(function (t) { return '<div class="tab' + (t[0] === 't-hero' ? ' active' : '') + '" data-tab="' + t[0] + '" onclick="' + t[3] + '">' + t[2] + ' <span class="tab-txt">' + t[1] + '</span></div>'; }).join('\n    ') +
     '\n    <a class="tab" data-tab="deals" href="/deals.html">' + ICON.deals + ' <span class="tab-txt">Deals</span></a>';
   var NAV = `  <!-- TOP BAR (phones) -->
   <div class="os-topbar" role="banner">
     <a href="/" class="os-topbar-brand mc-topbar-brand" aria-label="Mr. Chartist — ${MCBrand.product.name} home">${MCBrand.lockup({size:'topbar'})}</a>
-    <button type="button" class="os-round-btn" onclick="toggleTheme()" aria-label="Toggle light or dark theme">${ICON.moon}</button>
+    <button type="button" class="os-round-btn" onclick="toggleTheme()" aria-label="Toggle light or dark theme">${THEME_ICON}</button>
     <a class="os-cta os-cta-sm" href="https://mrchartist.com" target="_blank" rel="noopener">Explore</a>
   </div>
 
@@ -28,7 +31,7 @@
     ${tabHtml}
     <div class="nav-divider"></div>
     <div class="nav-actions">
-      <button onclick="toggleTheme()" class="nav-icon-btn" title="Toggle theme" aria-label="Toggle light or dark theme">${ICON.moon}</button>
+      <button onclick="toggleTheme()" class="nav-icon-btn" title="Toggle theme" aria-label="Toggle light or dark theme">${THEME_ICON}</button>
       <div class="os-menu" id="navMore">
         <button type="button" class="nav-icon-btn os-menu-btn" aria-haspopup="true" aria-expanded="false" aria-label="More options" title="More">${ICON.more}</button>
         <div class="os-menu-pop" role="menu" hidden>
@@ -108,7 +111,7 @@
     var src = $('#hdrControls'), navA = $('.tabs-wrap .nav-actions'), pop = $('#navMore .os-menu-pop');
     if (!src) return;
     var theme = $('#btnTheme');
-    if (theme && navA) { theme.className = 'nav-icon-btn'; theme.title = 'Toggle theme'; theme.setAttribute('aria-label', 'Toggle theme'); navA.insertBefore(theme, navA.firstChild); var old = $('.tabs-wrap .nav-actions > .nav-icon-btn:not(#btnTheme)'); if (old && !old.classList.contains('os-menu-btn')) old.parentNode.removeChild(old); }
+    if (theme && navA) { theme.className = 'nav-icon-btn'; theme.innerHTML = THEME_ICON; theme.title = 'Toggle theme'; theme.setAttribute('aria-label', 'Toggle theme'); navA.insertBefore(theme, navA.firstChild); var old = $('.tabs-wrap .nav-actions > .nav-icon-btn:not(#btnTheme)'); if (old && !old.classList.contains('os-menu-btn')) old.parentNode.removeChild(old); }
     var order = ['#btnInstall', '#btnNotify', '#btnRefresh'];
     var labels = { '#btnInstall': 'Install app', '#btnNotify': 'Get alerts', '#btnRefresh': 'Force sync' };
     order.forEach(function (sel) { var b = $(sel); if (b && pop) { b.classList.add('os-menu-item'); pop.insertBefore(b, pop.firstChild ? $('.nav-tg-btn', pop) : null); } });

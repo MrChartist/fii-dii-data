@@ -35,3 +35,5 @@
   .os-deals-table td:nth-child(7)::before { content: "Avg"; }
 }
 
+/* Text columns read from the left, numbers from the right */
+@media (min-width: 769px) { .os-deals-table :is(th, td):nth-child(-n+5) { text-align: left; } }

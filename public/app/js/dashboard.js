@@ -166,6 +166,9 @@ let yearlyData = MCChronicle.annual([]); // past years are stored in mc-chronicl
 /* ── DOM RENDER UTILS ── */
 function fC(v) { return v > 0 ? 'pos' : v < 0 ? 'neg' : ''; }
 // Net-only sessions (d.p): the archives publish net but not gross buy/sell — show "—", never a fake 0
+// Table cells: phones hide the repeated ₹, Cr and century so exact figures fit without sideways scrolling
+const fmtCell = v => fmt(v).replace('₹', '<span class="u-cr">₹</span>').replace(' Cr', '<span class="u-cr"> Cr</span>');
+const dateCell = s => escapeHtml(s).replace(/-20(\d\d)$/, '-<span class="u-cr">20</span>$1');
 const NA_CELL = '<td class="na-gross" title="Gross buy/sell was not published for this session; net figures are verified against independent archives">—</td>'.repeat(2);
 /* One rupee-crore format everywhere. Session figures keep NSE's 2 decimals (never "1,288.4");
    aggregates are rounded by the caller (fmt(Math.round(sum))) and print as whole crores. */
@@ -344,39 +347,6 @@ function renderStickyKpi() {
       new IntersectionObserver(([e]) => el.classList.toggle('tucked', e.isIntersecting), { threshold: 0.05 }).observe(foot);
     }
   }
-}
-
-/* ── NSE bulk/block deals panel (Flow Analytics tab) ── */
-let _dealsLoaded = false;
-async function loadLargeDeals() {
-  if (_dealsLoaded) return;
-  try {
-    const res = await fetch('/api/large-deals');
-    if (!res.ok) return; // NSE blocking or no data — keep panel hidden
-    const data = await res.json();
-    const rows = [
-      ...(data.bulk || []).map(d => ({ ...d, type: 'Bulk' })),
-      ...(data.block || []).map(d => ({ ...d, type: 'Block' }))
-    ].filter(d => d.symbol);
-    if (!rows.length) return;
-    rows.sort((a, b) => (b.qty * b.price) - (a.qty * a.price));
-    const body = document.getElementById('tbLargeDeals');
-    body.innerHTML = rows.slice(0, 12).map(d => {
-      const buy = /b/i.test(d.side);
-      return `<tr>
-        <td><span class="signal-pill ${d.type === 'Block' ? 'sig-neutral' : 'sig-bull'}" style="text-transform:none;">${d.type}</span></td>
-        <td style="font-weight:700; color:var(--t1);">${escapeHtml(d.symbol)}</td>
-        <td style="color:var(--t3); max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(d.client)}">${escapeHtml(d.client)}</td>
-        <td class="${buy ? 'pos' : 'neg'}" style="font-weight:800;">${buy ? '▲ BUY' : '▼ SELL'}</td>
-        <td style="font-variant-numeric:tabular-nums;">${Number(d.qty || 0).toLocaleString('en-IN')}</td>
-        <td style="font-variant-numeric:tabular-nums;">₹${Number(d.price || 0).toLocaleString('en-IN')}</td>
-      </tr>`;
-    }).join('');
-    const dt = document.getElementById('ld-date');
-    if (dt && data.as_on) dt.textContent = data.as_on;
-    document.getElementById('large-deals-card').style.display = 'block';
-    _dealsLoaded = true;
-  } catch { /* keep hidden */ }
 }
 
 /* ── NSDL custodian-confirmed figure next to the provisional NSE number ── */
@@ -795,9 +765,9 @@ function getStockScore(data) {
   const score = Math.round(clamp(raw, 0, 100));
   if (score >= 80) return { score, label: 'STRONG BULL', color: 'var(--green)' };
   if (score >= 65) return { score, label: 'BULLISH', color: 'var(--green)' };
-  if (score >= 50) return { score, label: 'MILD BULLISH', color: '#84CC16' };
-  if (score >= 40) return { score, label: 'NEUTRAL', color: '#F59E0B' };
-  if (score >= 25) return { score, label: 'MILD BEARISH', color: '#F97316' };
+  if (score >= 50) return { score, label: 'MILD BULLISH', color: 'var(--green)' };
+  if (score >= 40) return { score, label: 'NEUTRAL', color: 'var(--os-neutral)' };
+  if (score >= 25) return { score, label: 'MILD BEARISH', color: 'var(--red)' };
   return { score, label: 'BEAR REGIME', color: 'var(--red)' };
 }
 
@@ -953,10 +923,10 @@ function renderCommandCenter() {
       const total = d.fn + d.dn;
       const score = getFlowScore(dailyData.slice(i), 5);
       return `<tr onclick="openSession('${escapeHtml(d.d)}')" title="Open this session in Flow Analytics">
-        <td>${d.d}</td>
-        <td class="${fC(d.fn)}">${fmt(d.fn)}</td>
-        <td class="${fC(d.dn)}">${fmt(d.dn)}</td>
-        <td class="${fC(total)}">${fmt(total)}</td>
+        <td>${dateCell(d.d)}</td>
+        <td class="${fC(d.fn)}">${fmtCell(d.fn)}</td>
+        <td class="${fC(d.dn)}">${fmtCell(d.dn)}</td>
+        <td class="${fC(total)}">${fmtCell(total)}</td>
         <td><span class="signal-pill os-badge ${score.label.includes('BULL') ? 'bull sig-bull' : score.label.includes('BEAR') ? 'bear sig-bear' : 'neutral sig-neutral'}" title="Bullish = positive flow score, Bearish = negative flow score, Neutral = balanced"><i class="os-dot"></i>${score.label}</span></td>
       </tr>`;
     }).join('');
@@ -1063,14 +1033,14 @@ function renderDailyTable() {
       `<td style="color:var(--t2)">` +
         `<div style="display:flex; align-items:center; gap:6px;">` +
           `<span class="sparkdot ${dotClass}"></span>` +
-          `<div style="font-weight:700;">${d.d}</div>` +
+          `<div style="font-weight:700;">${dateCell(d.d)}</div>` +
         `</div>` +
       `</td>` +
-      (d.p ? NA_CELL : `<td class="pos" style="opacity:0.6">${fmt(d.fb)}</td><td class="neg" style="opacity:0.6">${fmt(-d.fs)}</td>`) +
-      `<td class="${fC(d.fn)}" style="font-weight:800">${fmt(d.fn)}${getBar(d.fn, 20000)}</td>` +
-      (d.p ? NA_CELL : `<td class="pos" style="opacity:0.6">${fmt(d.db)}</td><td class="neg" style="opacity:0.6">${fmt(-d.ds)}</td>`) +
-      `<td class="${fC(d.dn)}" style="font-weight:800">${fmt(d.dn)}${getBar(d.dn, 20000)}</td>` +
-      `<td class="${fC(totalLiq)}">${fmt(totalLiq)}</td>` +
+      (d.p ? NA_CELL : `<td class="pos" style="opacity:0.88">${fmt(d.fb)}</td><td class="neg" style="opacity:0.88">${fmt(-d.fs)}</td>`) +
+      `<td class="${fC(d.fn)}" style="font-weight:800">${fmtCell(d.fn)}${getBar(d.fn, 20000)}</td>` +
+      (d.p ? NA_CELL : `<td class="pos" style="opacity:0.88">${fmt(d.db)}</td><td class="neg" style="opacity:0.88">${fmt(-d.ds)}</td>`) +
+      `<td class="${fC(d.dn)}" style="font-weight:800">${fmtCell(d.dn)}${getBar(d.dn, 20000)}</td>` +
+      `<td class="${fC(totalLiq)}">${fmtCell(totalLiq)}</td>` +
       `</tr>`;
     
     // Flag holes in the archive so adjacent rows are not read as consecutive sessions
@@ -1164,14 +1134,14 @@ function renderDailyTotals(data) {
   const sumT  = sumFn + sumDn;
   const st = `style="`;
   tf.innerHTML = `<tr>
-    <td ${st} color:var(--t2);" title="${data.some(d => d.p) ? 'Gross buy/sell totals exclude net-only sessions' : ''}">∑ ${data.length} days${data.some(d => d.p) ? ` · gross excl. ${data.filter(d => d.p).length} net-only` : ''}</td>
-    <td ${st} color:var(--green);">${fmt(sumFb)}</td>
-    <td ${st} color:var(--red);">${fmt(-sumFs)}</td>
-    <td ${st} color:${sumFn>=0?'var(--green)':'var(--red)'};">${fmt(sumFn)}</td>
-    <td ${st} color:var(--green);">${fmt(sumDb)}</td>
-    <td ${st} color:var(--red);">${fmt(-sumDs)}</td>
-    <td ${st} color:${sumDn>=0?'var(--green)':'var(--red)'};">${fmt(sumDn)}</td>
-    <td ${st} color:${sumT>=0?'var(--green)':'var(--red)'};">${fmt(sumT)}</td>
+    <td ${st} color:var(--t2);" title="${data.some(d => d.p) ? 'Gross buy/sell totals exclude net-only sessions' : ''}">∑ ${data.length} days${data.some(d => d.p) ? `<small class="tf-note">gross excludes ${data.filter(d => d.p).length} net-only</small>` : ''}</td>
+    <td ${st} color:var(--green);">${fmtCell(Math.round(sumFb))}</td>
+    <td ${st} color:var(--red);">${fmtCell(Math.round(-sumFs))}</td>
+    <td ${st} color:${sumFn>=0?'var(--green)':'var(--red)'};">${fmtCell(Math.round(sumFn))}</td>
+    <td ${st} color:var(--green);">${fmtCell(Math.round(sumDb))}</td>
+    <td ${st} color:var(--red);">${fmtCell(Math.round(-sumDs))}</td>
+    <td ${st} color:${sumDn>=0?'var(--green)':'var(--red)'};">${fmtCell(Math.round(sumDn))}</td>
+    <td ${st} color:${sumT>=0?'var(--green)':'var(--red)'};">${fmtCell(Math.round(sumT))}</td>
   </tr>`;
 }
 
@@ -1740,9 +1710,6 @@ function toggleTheme() {
   const isDark = html.getAttribute('data-theme') === 'dark';
   html.setAttribute('data-theme', isDark ? 'light' : 'dark');
   try { localStorage.setItem('theme', isDark ? 'light' : 'dark'); } catch {}
-  document.getElementById('btnTheme').innerHTML = isDark
-    ? `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg> Dark Mode`
-    : `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg> Light Mode`;
   renderHistoryChart();
   if (chartSector) renderSectorChart();
   renderCommandCenter();
@@ -1880,27 +1847,20 @@ function openSectorModal(origIdx) {
   const greenColor = isLight ? '#059669' : '#30b86a';
   const redColor = isLight ? '#DC2626' : '#d94848';
 
-  // Use historyCr from backend if available, else generate visual fallback
-  const points = 24;
-  let chartData = s.historyCr ? [...s.historyCr] : [];
-  if (!chartData.length) {
-      for (let i = 0; i < points; i++) {
-        const progress = (i+1)/points;
-        const noise = (Math.random() - 0.5) * (Math.abs(s.oneYearCr) * 0.4);
-        chartData.push(Math.round((s.oneYearCr * Math.pow(progress, 1.5)) + noise));
-      }
-      chartData[points-1] = s.oneYearCr;
-  }
+  // Net flow per fortnightly NSDL report, oldest first. No history means an empty chart, never an invented one.
+  const chartData = Array.isArray(s.historyCr) ? [...s.historyCr] : [];
+  const periods = Array.isArray(s.periods) && s.periods.length === chartData.length ? s.periods : null;
 
   sectorZoomChartInstance = new Chart(ctx, {
       type: 'line',
       data: {
-          labels: Array.from({length: chartData.length}, (_, i) => {
-              const weeksAgo = chartData.length - i;
-              return weeksAgo === 1 ? 'Latest' : `FN -${weeksAgo}`;
+          labels: chartData.map((_, i) => {
+              if (periods && periods[i]) return periods[i];
+              const ago = chartData.length - 1 - i;
+              return ago === 0 ? 'Latest' : `${ago} report${ago > 1 ? 's' : ''} ago`;
           }),
           datasets: [{
-              label: 'Cumulative Flow (₹ Cr)',
+              label: 'Net flow per fortnight (₹ Cr)',
               data: chartData,
               borderColor: greenColor,
               segment: {
@@ -1939,7 +1899,7 @@ function openSectorModal(origIdx) {
                 titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: '700' },
                 bodyFont: { family: "'Inter', sans-serif", size: 15, weight: '800' },
                 callbacks: {
-                    title: (items) => items[0]?.label || '',
+                    title: (items) => periods ? 'Fortnight to ' + items[0]?.label : items[0]?.label || '',
                     label: (ctx) => `Net Flow: ₹${Math.round(ctx.raw).toLocaleString('en-IN')} Cr`
                 }
               }
@@ -1948,9 +1908,10 @@ function openSectorModal(origIdx) {
               x: {
                   grid: { display: false },
                   ticks: {
-                      color: isLight ? 'rgba(0,15,8,0.4)' : 'rgba(240,237,229,0.35)',
-                      font: { size: 10, weight: '600' },
-                      maxRotation: 0, autoSkip: true, maxTicksLimit: 8
+                      color: isLight ? 'rgba(0,15,8,0.65)' : 'rgba(240,237,229,0.65)',
+                      font: { size: 11, weight: '600' },
+                      maxRotation: 0, autoSkip: true, autoSkipPadding: 14, maxTicksLimit: 8,
+                      callback(v) { return this.getLabelForValue(v).replace(/-(\w{3})-20(\d\d)$/, " $1 '$2"); }
                   }
               },
               y: {
@@ -2376,7 +2337,7 @@ function renderLsRatioChart() {
   const nowEl = document.getElementById('lsRatioNow');
   if (nowEl) {
     const cur = ratios[ratios.length - 1];
-    const zone = cur >= p90 ? 'top 10% of readings, unusually long' : cur <= p10 ? 'bottom 10% of readings, unusually short' : 'within normal band';
+    const zone = cur >= p90 ? `higher than 90% of past readings${cur < 1 ? ', though still net short' : ''}` : cur <= p10 ? `lower than 90% of past readings${cur > 1 ? ', though still net long' : ''}` : 'within the usual range';
     nowEl.textContent = `Now: ${cur} (${zone})`;
   }
 
@@ -2399,8 +2360,8 @@ function renderLsRatioChart() {
       responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.dataset.label}: ${c.raw}` } } },
       scales: {
-        x: { grid: { display: false }, ticks: { color: tickCol, font: { size: 9 }, maxTicksLimit: 10 } },
-        y: { grid: { color: gridCol }, ticks: { color: tickCol, font: { size: 9 } }, title: { display: true, text: 'Long ÷ Short', color: tickCol, font: { size: 10 } } }
+        x: { grid: { display: false }, ticks: { color: tickCol, font: { size: 11 }, maxRotation: 0, autoSkipPadding: 16, maxTicksLimit: window.innerWidth < 640 ? 5 : 9, callback(v) { return this.getLabelForValue(v).split('-').slice(0, 2).join(' '); } } },
+        y: { grid: { color: gridCol }, ticks: { color: tickCol, font: { size: 11 } }, title: { display: true, text: 'Long ÷ Short', color: tickCol, font: { size: 11 } } }
       }
     }
   });
@@ -2465,10 +2426,10 @@ function renderFnoHistoryChart(mode = _fnoHistoryMode) {
       data: longData,
       borderColor: brandGreen,
       backgroundColor: brandGreen,
-      borderWidth: 3,
+      borderWidth: 2.5,
       tension: 0.3,
-      pointRadius: 4,
-      pointHoverRadius: 6,
+      pointRadius: 0,
+      pointHoverRadius: 5,
       fill: false,
       order: 1
     },
@@ -2478,10 +2439,10 @@ function renderFnoHistoryChart(mode = _fnoHistoryMode) {
       data: shortData,
       borderColor: brandRed,
       backgroundColor: brandRed,
-      borderWidth: 3,
+      borderWidth: 2.5,
       tension: 0.3,
-      pointRadius: 4,
-      pointHoverRadius: 6,
+      pointRadius: 0,
+      pointHoverRadius: 5,
       fill: false,
       order: 2
     },
@@ -2525,7 +2486,7 @@ function renderFnoHistoryChart(mode = _fnoHistoryMode) {
         }
       },
       scales: {
-        x: { grid: { display: false }, ticks: { color: tickCol, font: {size:11, weight:'bold'} } },
+        x: { grid: { display: false }, ticks: { color: tickCol, font: {size:11, weight:'bold'}, maxRotation: 0, autoSkipPadding: 16, maxTicksLimit: window.innerWidth < 640 ? 5 : 12 } },
         y: { 
           grid: { color: gridCol, drawBorder: false },
           ticks: { color: tickCol, font: {size:11, weight:'bold'}, callback: v => (v>=0?'+':'')+(v>=1000||v<=-1000?(v/1000).toFixed(0)+'k':v) }

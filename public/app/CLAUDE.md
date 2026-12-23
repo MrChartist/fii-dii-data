@@ -8,6 +8,9 @@ Product-specific front end. File list: `README.md`.
 - Dashboard tabs and layout are fair game for redesign. When markers in `scripts/checks/verify_terminal_ui.js` no longer apply, update the list rather than keeping dead markup alive.
 - Adding/moving assets: see the path note in `public/ui/CLAUDE.md` (service worker cache, tags, `?v=`).
 - **Numbers:** `fmt()` is the one ₹ Cr formatter. Session figures keep 2 decimals; aggregates (streaks, MTD/YTD, averages, sector sums) pass `Math.round(x)` and show whole crores. Indian grouping, no "K" outside chart axes.
+- **Phone tables** (Recent Sessions, daily archive): `fmtCell()`/`dateCell()` hide the repeated ₹, Cr and century below 640px, and the gross columns are hidden, so date, FII, DII and net fit at 360px. Keep the "₹ Cr" note above the table.
+- **Sector history**: `periods` in `sectors.json` are the real report dates. Some fortnights are missing, so never label a point by counting back.
+- **Deals**: a trade can be in both NSE lists; `pairUp()` in `mc-deals.js` counts it once.
 - **One verdict scale:** Bullish/Neutral/Bearish words come only from `getFlowScore()` (5 sessions). The mood bar, Market Strength and the Recent Sessions Signal column all use it; the hero badge describes the day's FII size ("FII: Light buying") instead.
 - **Flow Chronicle** (`js/mc-chronicle.js`, Analytics tab): colour means direction only (green buying, red selling); FII, DII and Combined are told apart by lane. The cumulative chart is the exception: there colour names the series. Signal words for a day/week/month/year come from `MCChronicle.signal()`, so chart, panel and tables agree. They describe who bought and sold; they are not the Bullish/Bearish verdict.
 - Weekly and monthly figures are always computed from the daily archive, and only fully covered months are listed. Never hand-type them.
