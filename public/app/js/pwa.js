@@ -303,7 +303,7 @@
         const genericStrs = ['Monitoring...', 'No active streak', 'No extreme events', 'Normal flow pattern', 'Awaiting NSDL data', 'No digest yet'];
         if (!genericStrs.includes(infoStr)) {
           const cleanStr = infoStr.replace(/<[^>]*>?/gm, ''); // strip HTML if any
-          const tweetText = encodeURIComponent(`${a.name.toUpperCase()} Signal 📊\n\n${cleanStr}\n\nTrack institutional flow live:\nhttps://mrchartist.com/fii-dii-data`);
+          const tweetText = encodeURIComponent(`${a.name.toUpperCase()} Signal 📊\n\n${cleanStr}\n\nTrack institutional flow live:\nhttps://fii-diidata.mrchartist.com`);
           shareBtn = `<a href="https://twitter.com/intent/tweet?text=${tweetText}" target="_blank" title="Share on 𝕏" style="color:var(--t3); text-decoration:none; margin-right:10px; opacity:0; transition:opacity 0.2s;" class="agent-share-btn"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>`;
         }
         

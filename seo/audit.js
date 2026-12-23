@@ -29,6 +29,11 @@ for (const f of pages) {
     }
 }
 const sitemap = fs.readFileSync(path.join(PUB, 'sitemap.xml'), 'utf8');
+// Every page's canonical must be a sitemap address: the homepage once named a URL that redirected to another page
+for (const f of pages) {
+    const canon = tag(fs.readFileSync(path.join(PUB, f), 'utf8'), /<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']*)["']/i);
+    if (canon && !sitemap.includes(`<loc>${canon}</loc>`)) E(f, `canonical ${canon} is not in sitemap.xml`);
+}
 for (const f of pages) {
     const slug = f === 'index.html' ? '' : f.replace(/\.html$/, '');
     if (!new RegExp(`<loc>[^<]*/${slug}(\\.html)?</loc>|<loc>[^<]*/</loc>`).test(sitemap) && f !== 'index.html') W('sitemap.xml', `does not list ${f}`);

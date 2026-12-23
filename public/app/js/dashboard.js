@@ -1214,12 +1214,12 @@ function exportRollupCSV(kind) {
 
 function _getShareText() {
   const d = dailyData[0];
-  if (!d) return `📊 Track live FII/DII institutional flows: https://mrchartist.com/fii-dii-data\n\n#Nifty50 #FIIData #StockMarketIndia @mr_chartist`;
+  if (!d) return `📊 Track live FII/DII institutional flows: https://fii-diidata.mrchartist.com\n\n#Nifty50 #FIIData #StockMarketIndia @mr_chartist`;
   const latestFn = fmt(d.fn);
   const latestDn = fmt(d.dn);
   const netLiq = fmt(d.fn + d.dn);
   const date = d.d;
-  return `📊 FII/DII Institutional Flow Update (${date})\n\n🔴 FII Net: ${latestFn}\n🟢 DII Net: ${latestDn}\n💰 Net Liquidity: ${netLiq}\n\nTrack live: https://mrchartist.com/fii-dii-data\n\n#Nifty50 #FIIData #StockMarketIndia @mr_chartist`;
+  return `📊 FII/DII Institutional Flow Update (${date})\n\n🔴 FII Net: ${latestFn}\n🟢 DII Net: ${latestDn}\n💰 Net Liquidity: ${netLiq}\n\nTrack live: https://fii-diidata.mrchartist.com\n\n#Nifty50 #FIIData #StockMarketIndia @mr_chartist`;
 }
 
 function toggleShareMenu() {
@@ -1259,7 +1259,7 @@ function shareToWhatsApp() {
 
 
 function shareToLinkedIn() {
-  window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent('https://mrchartist.com/fii-dii-data')}`, '_blank');
+  window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent('https://fii-diidata.mrchartist.com')}`, '_blank');
   document.getElementById('shareMenu').style.display = 'none';
 }
 
@@ -1278,7 +1278,7 @@ async function nativeShare() {
     await navigator.share({
       title: 'FII & DII Data — Mr. Chartist',
       text: _getShareText(),
-      url: 'https://mrchartist.com/fii-dii-data'
+      url: 'https://fii-diidata.mrchartist.com'
     });
   } catch (e) { /* user cancelled */ }
   document.getElementById('shareMenu').style.display = 'none';
@@ -1287,11 +1287,11 @@ async function nativeShare() {
 // Share a specific KPI card
 async function shareCard(element, label) {
   const text = element.innerText.replace(/Export|📷/g, '').trim();
-  const shareText = `📊 ${label}\n\n${text}\n\nLive: https://mrchartist.com/fii-dii-data\n@mr_chartist #FIIData #Nifty50`;
+  const shareText = `📊 ${label}\n\n${text}\n\nLive: https://fii-diidata.mrchartist.com\n@mr_chartist #FIIData #Nifty50`;
   
   if ('share' in navigator) {
     try {
-      await navigator.share({ title: label, text: shareText, url: 'https://mrchartist.com/fii-dii-data' });
+      await navigator.share({ title: label, text: shareText, url: 'https://fii-diidata.mrchartist.com' });
       return;
     } catch(e) { /* fallback below */ }
   }
