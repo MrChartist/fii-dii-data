@@ -100,6 +100,9 @@
     var NUM_SEL = '.num-xl, .num-m, .num-s, .terminal-value, .sz-stat-value, .fno-3d-value, .hero-num, .kpi-value';
     var RE = /^(\D{0,4}?)(\d[\d,]*)(\.\d+)?(\D{0,10})$/;
     var st = new WeakMap(); // textNode -> {last, raf, val}
+    var counting = new Map(); // textNode -> its final text while a count-up runs
+    /* Jump every running count-up to its real figure (call before capturing an image of the page) */
+    window.MCSettle = function () { counting.forEach(function (txt, node) { var s = st.get(node); if (s && s.raf) { cancelAnimationFrame(s.raf); s.raf = 0; } node.data = txt; }); counting.clear(); };
     function parse(s) {
       var m = RE.exec(s); if (!m) return null;
       var dec = m[3] ? m[3].length - 1 : 0;
@@ -118,7 +121,7 @@
       var s = st.get(node) || {};
       var txt = node.data;
       if (s.wrote && s.wrote.has(txt)) return;   // our own write
-      if (s.raf) { cancelAnimationFrame(s.raf); s.raf = 0; }
+      if (s.raf) { cancelAnimationFrame(s.raf); s.raf = 0; counting.delete(node); }
       var p = parse(txt.trim());
       var lead = txt.match(/^\s*/)[0], trail = txt.match(/\s*$/)[0];
       if (!p || !isFinite(p.val) || Math.abs(p.val) > 1e12) { st.set(node, { val: null }); return; }
@@ -128,10 +131,11 @@
       st.set(node, s);
       if (reduce || saver() || from === to || !document.body.contains(node) || document.hidden) return;
       var t0 = performance.now(), D = 600;
+      counting.set(node, txt);
       (function step(now) {
         var t = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - t, 3);
-        if (!node.isConnected) return;
-        if (t >= 1) { node.data = txt; s.raf = 0; return; }
+        if (!node.isConnected) { counting.delete(node); return; }
+        if (t >= 1) { node.data = txt; s.raf = 0; counting.delete(node); return; }
         var w = lead + fmt(from + (to - from) * e, p) + trail;
         s.wrote.add(w); node.data = w;
         s.raf = raf(step);

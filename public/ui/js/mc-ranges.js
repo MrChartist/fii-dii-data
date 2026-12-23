@@ -15,6 +15,7 @@
   function eligible(chart) {
     var t = chart.config.type, o = chart.options || {};
     if (!chart.canvas || !chart.canvas.id) return false;
+    if (chart.canvas.getAttribute('data-ranges') === 'off') return false; // the page supplies its own range control
     if (t && /^(pie|doughnut|polarArea|radar|scatter|bubble)$/.test(t)) return false;
     if (o.indexAxis === 'y') return false;
     var l = chart.data && chart.data.labels;

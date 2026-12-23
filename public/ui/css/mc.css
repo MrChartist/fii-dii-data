@@ -882,7 +882,8 @@ html[data-saver] *, html[data-hidden] * { animation-play-state: paused !importan
   .sticky-kpi .sk-up, .sticky-kpi .sk-dot { display: none; }
   .sticky-kpi.visible { gap: 4px 10px; }
   .sticky-kpi .sk-item { font-size: 11px; }
-  .sticky-kpi .sk-item:first-child { display: none; }
+  .sticky-kpi .sk-item b { font-size: 12px; }
+  .sticky-kpi .sk-date, .sticky-kpi .sk-cr { display: none; } /* three full figures must fit 360px */
   .os27-cust-btn:not(.os-docked) { bottom: calc(var(--os-dock-h) + env(safe-area-inset-bottom, 0px) + 20px); }
   .mc-top { right: 12px; bottom: calc(var(--os-dock-h) + env(safe-area-inset-bottom, 0px) + 22px); }
   .mc-toast { bottom: calc(var(--os-dock-h) + env(safe-area-inset-bottom, 0px) + 24px); }

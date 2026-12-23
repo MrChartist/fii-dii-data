@@ -105,7 +105,7 @@ test('agent-ready: Markdown, MCP protocol and server card', () => {
 test('agent-ready static files', () => {
     const pub = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
     assert.match(pub('robots.txt'), /^Content-Signal: .*ai-train=no/m);
-    assert.match(pub('llms.txt'), /^# FII & DII Data\n\n> /);
+    assert.match(pub('llms.txt'), /^# FII & DII Data\r?\n\r?\n> /);
     const html = pub('index.html');
     assert.strictEqual((html.match(/<h1[\s>]/g) || []).length, 1, 'exactly one <h1> on the homepage');
     for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(m[1]);

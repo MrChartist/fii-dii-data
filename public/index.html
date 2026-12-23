@@ -223,8 +223,8 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 <!-- Last Updated (for search engines) -->
 <meta name="revised" content="2026-10-24">
 <meta name="date" content="2026-10-24">
-<link rel="stylesheet" href="/ui/css/mc.css?v=16">
-<link rel="stylesheet" href="/app/css/mc-dashboard.css?v=10">
+<link rel="stylesheet" href="/ui/css/mc.css?v=17">
+<link rel="stylesheet" href="/app/css/mc-dashboard.css?v=12">
 <!-- Self-hosted (works offline via SW, no CDN dependency); CDN as fallback -->
 <script src="/app/js/mc-freshness.js?v=7"></script>
 <script src="/vendor/chart-3.9.1.min.js"></script>
@@ -609,17 +609,6 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
           </div>
         </div>
 
-        <!-- Flat heatmap kept as hidden fallback for data-tip tooltips -->
-        <div style="display:none;">
-          <div class="heat-rail">
-            <span>FII</span>
-            <div id="fii-heatmap" class="heat-rail-cells"></div>
-          </div>
-          <div class="heat-rail">
-            <span>DII</span>
-            <div id="dii-heatmap" class="heat-rail-cells"></div>
-          </div>
-        </div>
       </section>
 
       <section class="terminal-panel cmd-recent-sessions" id="cmd-recent-sessions">
@@ -633,7 +622,7 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
         <div class="terminal-table-wrap">
           <table class="terminal-table">
             <thead>
-              <tr><th>Date</th><th>FII Net</th><th>DII Net</th><th>Net Liq</th><th>Signal</th></tr>
+              <tr><th>Date</th><th>FII Net</th><th>DII Net</th><th>Net Liq</th><th>5-day signal</th></tr>
             </thead>
             <tbody id="cmd-recent-body">
               <tr><td colspan="5">Loading recent sessions...</td></tr>
@@ -666,28 +655,29 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
     <div class="card" id="matrix-card">
       <button class="cam-btn" onclick="exportDOM(this.parentNode, 'Data_Matrix')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg> Export</button>
       
-      <div style="margin-bottom: 20px;">
+      <div class="fc">
         <div class="mc-chart-head">
-          <div class="sub-tabs" style="margin-bottom:0;" role="group" aria-label="Chart view">
-            <button type="button" class="s-tab active" id="btnFlowView" onclick="setFlowView(false)">Period flows</button>
-            <button type="button" class="s-tab" id="btnCumView" onclick="setFlowView(true)" title="Running total of FII and DII net flows with the NIFTY 50 overlaid — the chart traders use to judge whether sustained institutional selling is dragging the index.">Cumulative vs NIFTY</button>
+          <div class="sub-tabs fc-periods" role="group" aria-label="Period">
+            <button type="button" class="s-tab active" id="tab-daily" aria-pressed="true" onclick="switchSubTab('s-daily')">Daily</button>
+            <button type="button" class="s-tab" id="tab-weekly" aria-pressed="false" onclick="switchSubTab('s-weekly')">Weekly</button>
+            <button type="button" class="s-tab" id="tab-monthly" aria-pressed="false" onclick="switchSubTab('s-monthly')">Monthly</button>
+            <button type="button" class="s-tab" id="tab-yearly" aria-pressed="false" onclick="switchSubTab('s-yearly')">Annual</button>
           </div>
-          <select id="cumRange" onchange="renderHistoryChart()" style="display:none;" aria-label="Cumulative range">
-            <option value="30">30 Sessions</option>
-            <option value="90" selected>90 Sessions</option>
-            <option value="250">1 Year</option>
-            <option value="0">All</option>
-          </select>
+          <div class="sub-tabs" role="group" aria-label="Chart view">
+            <button type="button" class="s-tab active" id="btnFlowView" aria-pressed="true" onclick="setFlowView(false)">Net flows</button>
+            <button type="button" class="s-tab" id="btnCumView" aria-pressed="false" onclick="setFlowView(true)">Cumulative vs NIFTY</button>
+          </div>
+          <div class="sub-tabs" id="fcRange" role="group" aria-label="Chart range">
+            <button type="button" class="s-tab" data-n="21" onclick="setFlowRange(21)">1M</button>
+            <button type="button" class="s-tab" data-n="63" onclick="setFlowRange(63)">3M</button>
+            <button type="button" class="s-tab" data-n="126" onclick="setFlowRange(126)">6M</button>
+            <button type="button" class="s-tab" data-n="0" onclick="setFlowRange(0)">All</button>
+          </div>
         </div>
-        <div class="chart-canvas-wrap" style="height:320px; position:relative; width:100%;"><canvas id="chHistory"></canvas></div>
-        <div class="chart-legend"><span><i class="os-lg r"></i>FII / FPI net flow</span><span><i class="os-lg g"></i>DII net flow</span><span class="mc-note" style="margin-left:auto">Hover or tap a bar for exact values</span></div>
-      </div>
-
-      <div class="sub-tabs">
-        <div class="s-tab active" id="tab-daily" onclick="switchSubTab('s-daily')">Daily Flows</div>
-        <div class="s-tab" id="tab-weekly" onclick="switchSubTab('s-weekly')">Weekly (12W)</div>
-        <div class="s-tab" id="tab-monthly" onclick="switchSubTab('s-monthly')">Monthly (24M)</div>
-        <div class="s-tab" id="tab-yearly" onclick="switchSubTab('s-yearly')">Annual Tracker</div>
+        <div class="fc-sub"><p id="fcSummary"></p><p class="fc-key"><span><i class="os-lg g"></i>Net buying</span><span><i class="os-lg r"></i>Net selling</span></p></div>
+        <div id="flowChronicle" class="fc-chart" role="group"></div>
+        <div class="chart-canvas-wrap" id="cumWrap" style="height:320px" hidden><canvas id="chHistory" data-ranges="off"></canvas></div>
+        <div id="fcDecode" class="fc-decode"></div>
       </div>
 
       <!-- DAILY -->
@@ -742,10 +732,10 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 
       <!-- WEEKLY -->
       <div id="s-weekly" class="s-panel">
-        <div class="mc-toolbar"><p class="mc-note">Last 12 weeks, computed from the daily archive.</p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('weekly')">Download CSV</button></div>
+        <div class="mc-toolbar"><p class="mc-note">Last 26 weeks, computed from the daily archive. A week marked * is still in progress.</p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('weekly')">Download CSV</button></div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Week Ending</th><th>FII Net</th><th>DII Net</th><th>Combined Liquidity</th><th>Weekly Trend Signal</th></tr></thead>
+            <thead><tr><th>Week Ending</th><th>FII Net</th><th>DII Net</th><th>Combined Liquidity</th><th>What It Means</th></tr></thead>
             <tbody id="tbWeekly"></tbody>
           </table>
         </div>
@@ -753,10 +743,10 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 
       <!-- MONTHLY -->
       <div id="s-monthly" class="s-panel">
-        <div class="mc-toolbar"><p class="mc-note">Last 24 months. Months marked * are still in progress.</p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('monthly')">Download CSV</button></div>
+        <div class="mc-toolbar"><p class="mc-note">Every full month in the daily archive (up to 24). A month marked * is still in progress.</p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('monthly')">Download CSV</button></div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Month & Year</th><th>FII Net</th><th>DII Net</th><th>Net Money Printer</th><th>Nifty Market Chg</th></tr></thead>
+            <thead><tr><th>Month & Year</th><th>FII Net</th><th>DII Net</th><th>Combined Net</th><th>NIFTY 50 Change</th></tr></thead>
             <tbody id="tbMonthly"></tbody>
           </table>
         </div>
@@ -764,7 +754,7 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 
       <!-- YEARLY -->
       <div id="s-yearly" class="s-panel">
-        <div class="mc-toolbar"><p class="mc-note">Calendar-year equity flows.</p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('yearly')">Download CSV</button></div>
+        <div class="mc-toolbar"><p class="mc-note">Calendar-year equity flows. The current year (*) is computed from the daily archive; earlier years are stored reference figures.</p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('yearly')">Download CSV</button></div>
         <div class="tbl-wrap">
           <table>
             <thead><tr><th>Calendar Year</th><th>FII Equities Net</th><th>DII Equities Net</th><th>Total Institutional Flow</th><th>Domestic Multiplier</th></tr></thead>
@@ -773,6 +763,12 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
         </div>
       </div>
 
+    </div>
+
+    <div class="card" id="records-card">
+      <h3 class="fc-h">Records in the archive</h3>
+      <p class="mc-note" id="fcRecordsSince"></p>
+      <div class="fc-recs" id="fcRecords"></div>
     </div>
   </div>
 
@@ -1096,7 +1092,8 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 
 <!-- Libraries -->
 
-<script src="/app/js/dashboard.js?v=3"></script>
+<script src="/app/js/mc-chronicle.js?v=1"></script>
+<script src="/app/js/dashboard.js?v=4"></script>
 
 <!-- PWA Service Worker Registration, Installation & Push Notifications -->
 <script src="/app/js/pwa.js?v=3"></script>
@@ -1104,9 +1101,9 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 <script src="/ui/js/mc-footer.js?v=2" defer></script>
 <script src="/app/js/mc-webmcp.js?v=1" defer></script>
 <script src="/ui/js/mc-ui.js?v=13" defer></script>
-<script src="/ui/js/mc-motion.js?v=7" defer></script>
+<script src="/ui/js/mc-motion.js?v=8" defer></script>
 <script src="/ui/js/mc-charts.js?v=8" defer></script>
-<script src="/ui/js/mc-ranges.js?v=6" defer></script>
+<script src="/ui/js/mc-ranges.js?v=7" defer></script>
 </body>
 </html>
 

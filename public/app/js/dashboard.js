@@ -29,16 +29,13 @@ async function exportDOM(element, namePrefix) {
   // The large-display UI scale distorts the exporter's text layout, so render
   // at 1:1 and restore the scale afterwards (output is 3x+ regardless).
   const _root = document.documentElement, _zoom = _root.style.zoom;
+  const btn = element.querySelector('.cam-btn');
   _root.style.zoom = '';
+  if (btn) btn.style.display = 'none'; // hide button during capture
   try {
-    const btn = element.querySelector('.cam-btn');
-    if(btn) btn.style.display = 'none'; // hide button during capture
-    
     // Slight delay to ensure hover states clear
     await new Promise(r => setTimeout(r, 100));
     
-    // Create a temporary wrapper to inject watermark
-    const clone = element.cloneNode(true);
     const _isLight = document.documentElement.getAttribute('data-theme') === 'light';
     const watermark = document.createElement('div');
     watermark.className = 'mc-export-mark';
@@ -48,37 +45,32 @@ async function exportDOM(element, namePrefix) {
     const _wmImg = watermark.querySelector('img');
     if (_wmImg) { try { await _wmImg.decode(); } catch (e) {} }
     
-    // Only append to cards, not the full body export to avoid mess
-    if(element.classList.contains('card') || element.classList.contains('card-glass')) {
-       clone.style.position = 'relative';
-       clone.appendChild(watermark);
-       document.body.appendChild(clone);
-       clone.style.position = 'absolute';
-       clone.style.left = '-9999px';
-    } else {
-       // For full page dump, just use original
-       clone.style.display = 'none';
-       // Dashboard panels are captured in place (their layout depends on the
-       // surrounding grid), so brand them directly for the duration of the capture
-       if (element.classList.contains('terminal-panel')) {
-         if (getComputedStyle(element).position === 'static') element.style.position = 'relative';
-         element.appendChild(watermark);
-       }
+    // Capture in place: an off-screen copy sits at opacity 0 waiting for its reveal animation, and copied canvases are blank
+    if (element !== document.body) {
+      if (getComputedStyle(element).position === 'static') element.style.position = 'relative';
+      element.appendChild(watermark);
     }
-    
-    const targetEl = clone.parentNode === document.body ? clone : element;
 
-    const isLightTheme = document.documentElement.getAttribute('data-theme') === 'light';
-    const canvas = await (await loadExporter())(targetEl, {
-      backgroundColor: isLightTheme ? '#F6F5F2' : '#000000',
+    const exporter = await loadExporter();
+    if (window.MCSettle) MCSettle(); // a half-finished count-up would put a wrong figure in the image
+    const canvas = await exporter(element, {
+      backgroundColor: _isLight ? '#F6F5F2' : '#000000',
       scale: Math.min(4, Math.max(3, window.devicePixelRatio || 1)), // 3x+ so shared snapshots stay sharp on 4K screens
       useCORS: true,
       logging: false,
       // The capture button itself has no place in the shared image
       ignoreElements: el => el.tagName === 'BUTTON' && /snapshot/i.test(el.textContent || ''),
-      windowWidth: element.scrollWidth,
-      windowHeight: element.scrollHeight
+      windowWidth: _root.clientWidth, // same width as on screen, so the layout (and wide tables) match
+      windowHeight: window.innerHeight,
+      onclone: (doc, el) => {
+        // The exporter draws text without OpenType features; lay it out the same way or the word spacing breaks
+        const css = doc.createElement('style');
+        css.textContent = '*{font-feature-settings:normal!important;font-variant-numeric:normal!important;text-rendering:auto!important}';
+        doc.head.appendChild(css);
+        if (element !== document.body) el.style.paddingBottom = '48px'; // room for the brand mark
+      }
     });
+    if (!canvas.width || !canvas.height) throw new Error('Nothing visible to export');
     
     // Trigger download
     const link = document.createElement('a');
@@ -86,13 +78,12 @@ async function exportDOM(element, namePrefix) {
     link.href = canvas.toDataURL('image/png');
     link.click();
     
-    if(clone.parentNode === document.body) document.body.removeChild(clone);
-    if(btn) btn.style.display = 'flex'; // restore
   } catch (err) {
     console.error("Export failed", err);
     (window.mcToast || alert)('Export failed. Please try again.');
   } finally {
-    document.querySelectorAll('.terminal-panel > .mc-export-mark').forEach(n => n.remove());
+    element.querySelectorAll('.mc-export-mark').forEach(n => n.remove());
+    if (btn) btn.style.display = '';
     _root.style.zoom = _zoom;
   }
 }
@@ -123,17 +114,14 @@ function switchMainTab(id) {
     
     if (targetPanel) {
       targetPanel.style.display = 'block';
+      // A new section starts at its top, not wherever the previous one was scrolled to
+      window.scrollTo({ top: 0, behavior: 'instant' });
       // Force reflow to restart animations
       void targetPanel.offsetWidth; 
       targetPanel.classList.add('active');
     }
     
     // Trigger chart re-renders
-    if (id === 't-charts') {
-      const activeHist = document.querySelector('.s-tab[id^="hc-m-"].active');
-      const mode = activeHist ? activeHist.id.replace('hc-m-', '') : 'daily';
-      if (typeof renderHistoryChart === 'function') setTimeout(() => renderHistoryChart(mode), 50);
-    }
     if (id === 't-sector') {
       // Deep links, keyboard shortcuts and in-page buttons all land here, so
       // the tab must not depend on its caller to draw the board
@@ -156,60 +144,24 @@ function switchMainTab(id) {
   }
 }
 
-/* ── SUB TAB LOGIC ── */
+/* ── SUB TAB LOGIC ── chart, decode panel and table switch together */
 function switchSubTab(id) {
-  // Sync chart rendering based on selected table timeframe
   const period = id.replace('s-', ''); // daily, weekly, monthly, yearly
-  const chartMode = period === 'yearly' ? 'annual' : period;
-  
-  if (typeof switchHistoryChart === 'function') {
-    switchHistoryChart(chartMode);
-  }
-
-  // Handle active class styling for tabs and panels
-  const tabs = document.querySelectorAll('.sub-tabs .s-tab');
-  tabs.forEach(t => t.classList.remove('active'));
-  
-  // Use event.target, or if called programmatically find the corresponding tab
-  if (event && event.target && event.target.classList.contains('s-tab')) {
-    event.target.classList.add('active');
-  } else {
-    document.getElementById(`tab-${chartMode === 'annual' ? 'yearly' : chartMode}`)?.classList.add('active');
-  }
-  
-  document.querySelectorAll('.s-panel').forEach(p => p.classList.remove('active'));
-  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.fc-periods .s-tab').forEach(t => { const on = t.id === `tab-${period}`; t.classList.toggle('active', on); t.setAttribute('aria-pressed', on); });
+  document.querySelectorAll('.s-panel').forEach(p => p.classList.toggle('active', p.id === id));
+  _historyChartMode = period === 'yearly' ? 'annual' : period;
+  if (period === 'monthly') loadNifty();
+  renderHistoryChart();
 }
 
 /* ── DATASETS ── */
 let dailyData = []; // Populated dynamically on startup
 
-/* Static seeds shown until live data loads — recomputeRollups() rebuilds all
-   three from dailyData so the Weekly/Monthly/Annual views stay current */
-let weeklyData = [
-  { w:"Wk Mar 18*", fn:-16821, dn:21071 },
-  { w:"Wk Mar 13", fn:-22905, dn:26097 }, { w:"Wk Mar 06", fn:-20399, dn:22099 },
-  { w:"Wk Feb 27", fn:-18602, dn:22519 }, { w:"Wk Feb 20", fn:-11204, dn:16402 },
-  { w:"Wk Feb 13", fn:+4201,  dn:-1202 },  { w:"Wk Feb 06", fn:-14201, dn:15003 },
-  { w:"Wk Jan 30", fn:-28401, dn:32104 }, { w:"Wk Jan 23", fn:-31002, dn:35201 },
-  { w:"Wk Jan 16", fn:-15201, dn:19402 }, { w:"Wk Jan 09", fn:-12770, dn:18602 },
-];
+// Computed from dailyData by recomputeRollups(). (Hand-typed monthly seeds were removed: their "2025" rows held 2024 figures.)
+let weeklyData = [];
+let monthlyData = [];
 
-let monthlyData = [
-  { m:"Mar 2026*", fn:-46646,  dn:36462,  nc:"-2.8%", np:22199 },
-  { m:"Feb 2026",  fn:-12240,  dn:57471,  nc:"+1.2%", np:22920 },
-  { m:"Jan 2026",  fn:-87374,  dn:105309, nc:"-3.4%", np:23163 },
-  { m:"Dec 2025",  fn:-21402,  dn:38401,  nc:"+4.1%", np:23644 },
-  { m:"Nov 2025",  fn:-42101,  dn:51201,  nc:"-1.2%", np:24131 },
-  { m:"Oct 2025",  fn:-114402, dn:121002, nc:"-6.2%", np:24205 },
-  { m:"Sep 2025",  fn:+15401,  dn:35201,  nc:"+3.2%", np:25810 },
-  { m:"Aug 2025",  fn:-18402,  dn:48201,  nc:"+1.4%", np:25235 },
-  { m:"Jul 2025",  fn:-12401,  dn:52101,  nc:"+4.5%", np:24951 },
-  { m:"Jun 2025",  fn:+26501,  dn:20102,  nc:"+6.6%", np:24010 },
-  { m:"May 2025",  fn:-42101,  dn:68402,  nc:"-0.3%", np:24667 },
-  { m:"Apr 2025",  fn:-34201,  dn:45201,  nc:"+1.2%", np:24039 },
-];
-
+/* Stored reference figures. Only the current year is recomputed from the daily archive. */
 let yearlyData = [
   { y:"2026*", fn:-112414, dn:186649 }, { y:"2025",  fn:-306419, dn:788184 },
   { y:"2024",  fn:-304217, dn:527438 }, { y:"2023",  fn:-16325,  dn:181482 },
@@ -221,9 +173,9 @@ let yearlyData = [
 ];
 
 /* ── DOM RENDER UTILS ── */
-function fC(v) { return (v>0?'pos':'neg'); }
+function fC(v) { return v > 0 ? 'pos' : v < 0 ? 'neg' : ''; }
 // Net-only sessions (d.p): the archives publish net but not gross buy/sell — show "—", never a fake 0
-const NA_CELL = '<td colspan="2" class="na-gross" title="Gross buy/sell was not published for this session; net figures are verified against independent archives">—</td>';
+const NA_CELL = '<td class="na-gross" title="Gross buy/sell was not published for this session; net figures are verified against independent archives">—</td>'.repeat(2);
 /* One rupee-crore format everywhere. Session figures keep NSE's 2 decimals (never "1,288.4");
    aggregates are rounded by the caller (fmt(Math.round(sum))) and print as whole crores. */
 function fmt(v) {
@@ -240,124 +192,23 @@ function getBar(v, max) {
   return `<div class="td-bar-wrap"><div class="td-bar" style="width:${p}%; background:${v>0?'var(--green)':'var(--red)'}"></div></div>`; 
 }
 
-// 1. Heatmap calculate utility
-function getHeatClass(val, max) {
-  let r = Math.abs(val) / max;
-  if(val < 0) {
-    if(r > 0.8) return 'c-r4';
-    if(r > 0.6) return 'c-r3';
-    if(r > 0.3) return 'c-r2';
-    return 'c-r1';
-  } else {
-    if(r > 0.8) return 'c-g4';
-    if(r > 0.6) return 'c-g3';
-    if(r > 0.3) return 'c-g2';
-    return 'c-g1';
-  }
-}
-
-// 2. Render Utilities for Matrices & Heatmaps
-function renderHeatmaps() {
-  const fHeat = document.getElementById('fii-heatmap');
-  const dHeat = document.getElementById('dii-heatmap');
-  if(!fHeat || !dHeat) return;
-  const maxF = 15000, maxD = 10000;
-  
-  fHeat.innerHTML = dailyData.slice(0, 45).map(d => {
-    return `<div class="cal-cell ${getHeatClass(d.fn, maxF)}" data-tip="${d.d}: ${fmt(d.fn)}"></div>`;
-  }).reverse().join('');
-  dHeat.innerHTML = dailyData.slice(0, 45).map(d => {
-    return `<div class="cal-cell ${getHeatClass(d.dn, maxD)}" data-tip="${d.d}: ${fmt(d.dn)}"></div>`;
-  }).reverse().join('');
-
-  // Also render 3D isometric view
-  renderIsoMatrix3D();
-}
-
-// 3D Isometric Flow Matrix Renderer
+/* 45-session matrix: buying rises from the centre line, selling falls below it */
 function renderIsoMatrix3D() {
-  try {
-    const fiiGrid = document.getElementById('fii-iso-grid');
-    const diiGrid = document.getElementById('dii-iso-grid');
-    if (!fiiGrid || !diiGrid) { console.warn('[ISO] Grid elements not found'); return; }
-    if (!dailyData || !dailyData.length) { console.warn('[ISO] No daily data'); return; }
-
-    const data45 = dailyData.slice(0, 45).slice().reverse(); // oldest → newest (left to right)
-    const maxF = Math.max(1, ...data45.map(d => Math.abs(d.fn || 0)));
-    const maxD = Math.max(1, ...data45.map(d => Math.abs(d.dn || 0)));
-    const MAX_H = 85; // max bar height in px (grid is 90px)
-
-    function isoClass(val) {
-      if (!val || val === 0) return 'iso-flat';
-      const abs = Math.abs(val);
-      const prefix = val < 0 ? 'iso-r' : 'iso-g';
-      const maxV = val < 0 ? maxF : maxD;
-      const r = abs / maxV;
-      if (r > 0.75) return prefix + '4';
-      if (r > 0.50) return prefix + '3';
-      if (r > 0.25) return prefix + '2';
-      return prefix + '1';
-    }
-
-    function barH(val, maxV) {
-      if (!val) return 2;
-      return Math.max(2, Math.round((Math.abs(val) / maxV) * MAX_H));
-    }
-
-    function buildGrid(el, data, maxV, key) {
-      el.innerHTML = data.map((d, i) => {
-        const v = d[key] || 0;
-        const cls = isoClass(v);
-        const h = barH(v, maxV);
-        const delay = (i * 0.015).toFixed(3);
-        const tip = d.d + ': ' + fmt(v); // fmt() already prefixes the sign
-        return '<div class="iso-bar-wrap"><div class="iso-bar ' + cls + '" style="height:' + h + 'px;animation-delay:' + delay + 's" title="' + tip + '"><span class="iso-tip">' + tip + '</span></div></div>';
-      }).join('');
-    }
-
-    buildGrid(fiiGrid, data45, maxF, 'fn');
-    buildGrid(diiGrid, data45, maxD, 'dn');
-    console.log('[ISO] ✅ Rendered 3D matrix:', data45.length, 'bars, maxFII:', maxF, 'maxDII:', maxD);
-  } catch (e) {
-    console.error('[ISO] Render error:', e);
-  }
-}
-function initTables() {
-  const fBtn = document.getElementById('fBtn-all');
-  if (fBtn) filterDaily('all', fBtn);
-  
-  const wHtml = weeklyData.map(d => {
-    const liq = d.fn + d.dn;
-    let sigStr = '';
-    if (d.fn > 0 && d.dn > 0) sigStr = ' Both Buying';
-    else if (d.fn < 0 && d.dn < 0) sigStr = ' Heavy Distribution';
-    else if (d.fn < 0 && d.dn > 0) sigStr = '⚡ FII Outflow / DII Absorbing';
-    else sigStr = ' Mixed Bias';
-    return `<tr><td>${d.w}</td><td class="${fC(d.fn)}">${fmt(d.fn)}</td><td class="${fC(d.dn)}">${fmt(d.dn)}</td><td class="${fC(liq)}">${fmt(liq)}</td><td style="opacity:0.8">${sigStr}</td></tr>`;
-  }).join('');
-  const tbW = document.getElementById('tbWeekly');
-  if (tbW) tbW.innerHTML = wHtml;
-
-  const mHtml = monthlyData.map(d => {
-    const printer = d.fn + d.dn;
-    const ncClass = d.nc.includes('-') ? 't-red' : 't-green';
-    return `<tr><td>${d.m}</td><td class="${fC(d.fn)}">${fmt(d.fn)}</td><td class="${fC(d.dn)}">${fmt(d.dn)}</td><td class="${fC(printer)}">${fmt(printer)}</td><td><span class="${ncClass}">${d.nc}</span></td></tr>`;
-  }).join('');
-  const tbM = document.getElementById('tbMonthly');
-  if (tbM) tbM.innerHTML = mHtml;
-
-  const yHtml = yearlyData.map(d => {
-    const tFlow = d.fn + d.dn;
-    let mult = '—';
-    if(d.fn < 0 && d.dn > 0) mult = Math.abs(d.dn/d.fn).toFixed(1) + 'x Absorbed';
-    else if (d.fn > 0 && d.dn > 0) mult = 'Synchronized Accumulation';
-    return `<tr><td>${d.y}</td><td class="${fC(d.fn)}">${fmt(d.fn)}</td><td class="${fC(d.dn)}">${fmt(d.dn)}</td><td class="${fC(tFlow)}">${fmt(tFlow)}</td><td style="opacity:0.8">${mult}</td></tr>`;
-  }).join('');
-  const tbY = document.getElementById('tbYearly');
-  if (tbY) tbY.innerHTML = yHtml;
+  const data45 = dailyData.slice(0, 45).reverse(); // oldest → newest
+  [['fii-iso-grid', 'fn'], ['dii-iso-grid', 'dn']].forEach(([id, key]) => {
+    const grid = document.getElementById(id);
+    if (!grid || !data45.length || data45[0].d === 'N/A') return;
+    const max = Math.max(1, ...data45.map(d => Math.abs(d[key] || 0)));
+    grid.innerHTML = data45.map((d, i) => {
+      const v = d[key] || 0, r = Math.abs(v) / max;
+      const cls = !v ? 'iso-flat' : (v < 0 ? 'iso-r' : 'iso-g') + (r > .75 ? 4 : r > .5 ? 3 : r > .25 ? 2 : 1);
+      const tip = `${escapeHtml(d.d)}: ${fmt(v)}`;
+      return `<div class="iso-bar-wrap"><div class="iso-bar ${v < 0 ? 'iso-down ' : ''}${cls}" style="height:${Math.max(1, r * 50).toFixed(1)}%;animation-delay:${(i * 0.015).toFixed(3)}s"><span class="iso-tip">${tip}</span></div></div>`;
+    }).join('');
+  });
 }
 
-const clr = (v) => v>0 ? 't-green' : 't-red';
+const clr = (v) => v > 0 ? 't-green' : v < 0 ? 't-red' : '';
 
 /* ── NSE DATE PARSER: handles "16-Mar-2026" cross-browser ── */
 function parseNSEDate(str) {
@@ -368,12 +219,8 @@ function parseNSEDate(str) {
   return null;
 }
 
-/* ── Live rollups ──
-   Rebuild the Weekly / Monthly / Annual aggregates from dailyData so the
-   tables and chart modes track the live feed instead of the static seeds
-   (which were frozen at their hand-entry date). Months/years only partially
-   covered by the loaded history keep their seeded values where available. */
-const _seedMonthly = monthlyData.slice();
+/* ── Live rollups ── Weekly / Monthly / current-year aggregates, always from dailyData.
+   A month the archive only partly covers is left out rather than shown as a short total. */
 function recomputeRollups() {
   if (!dailyData.length || dailyData[0].d === 'N/A') return;
   const MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -386,7 +233,7 @@ function recomputeRollups() {
   rows.sort((a, b) => a.dt - b.dt);
   const oldest = rows[0].dt, newest = rows[rows.length - 1].dt;
 
-  // Weekly — last 12 weeks, keyed by week-start Monday, labeled by week's last session
+  // Weekly — last 26 weeks, keyed by week-start Monday, labeled by week's last session
   const weeks = new Map();
   rows.forEach(r => {
     const monday = new Date(r.dt);
@@ -397,37 +244,27 @@ function recomputeRollups() {
     if (r.dt > w.end) w.end = r.dt;
     weeks.set(key, w);
   });
-  weeklyData = [...weeks.entries()].sort((a, b) => b[0] - a[0]).slice(0, 12)
+  const liveWeek = newest.getDay() >= 1 && newest.getDay() <= 4; // Mon–Thu: the week may still add sessions
+  weeklyData = [...weeks.entries()].sort((a, b) => b[0] - a[0]).slice(0, 26)
     .map(([, w], i) => ({
-      w: `Wk ${MN[w.end.getMonth()]} ${String(w.end.getDate()).padStart(2, '0')}${i === 0 ? '*' : ''}`,
+      w: `${String(w.end.getDate()).padStart(2, '0')} ${MN[w.end.getMonth()]} ${w.end.getFullYear()}${i === 0 && liveWeek ? '*' : ''}`,
       fn: Math.round(w.fn), dn: Math.round(w.dn)
     }));
 
-  // Monthly — computed where history covers the month; Nifty change/level (nc/np)
-  // and months older than the loaded history come from the static seed
+  // Monthly
   const months = new Map();
   rows.forEach(r => {
-    const key = r.dt.getFullYear() * 100 + r.dt.getMonth();
-    const m = months.get(key) || { y: r.dt.getFullYear(), mo: r.dt.getMonth(), fn: 0, dn: 0 };
+    const key = r.dt.getFullYear() * 12 + r.dt.getMonth();
+    const m = months.get(key) || { fn: 0, dn: 0 };
     m.fn += r.fn; m.dn += r.dn;
     months.set(key, m);
   });
-  const moArr = [...months.entries()].sort((a, b) => b[0] - a[0]);
-  const curMoKey = moArr[0][0];
-  const computedMonths = moArr.map(([key, m]) => {
-    const label = `${MN[m.mo]} ${m.y}`;
-    const seed = _seedMonthly.find(s => s.m.replace('*', '') === label);
-    const fullyCovered = m.y > oldest.getFullYear() ||
-      (m.y === oldest.getFullYear() && (m.mo > oldest.getMonth() || oldest.getDate() <= 3));
-    if (!fullyCovered && seed) return { ...seed, m: label + (key === curMoKey ? '*' : '') };
-    return {
-      m: label + (key === curMoKey ? '*' : ''),
-      fn: Math.round(m.fn), dn: Math.round(m.dn),
-      nc: seed ? seed.nc : '—', np: seed ? seed.np : null
-    };
-  });
-  const computedLabels = new Set(computedMonths.map(x => x.m.replace('*', '')));
-  monthlyData = [...computedMonths, ..._seedMonthly.filter(s => !computedLabels.has(s.m.replace('*', '')))].slice(0, 24);
+  const curMo = newest.getFullYear() * 12 + newest.getMonth();
+  const oldestMo = oldest.getFullYear() * 12 + oldest.getMonth();
+  monthlyData = [...months.entries()].sort((a, b) => b[0] - a[0])
+    .filter(([key]) => key !== oldestMo || oldest.getDate() <= 3)
+    .slice(0, 24)
+    .map(([key, m]) => ({ m: `${MN[key % 12]} ${Math.floor(key / 12)}${key === curMo ? '*' : ''}`, fn: Math.round(m.fn), dn: Math.round(m.dn), nc: niftyMonthChange(key) }));
 
   // Annual — recompute the current (partial, '*') year from live data;
   // completed historical years keep their static records
@@ -437,6 +274,24 @@ function recomputeRollups() {
   const yRow = { y: `${curYear}*`, fn: Math.round(fnY), dn: Math.round(dnY) };
   const yIdx = yearlyData.findIndex(x => String(x.y).replace('*', '') === String(curYear));
   if (yIdx >= 0) yearlyData[yIdx] = yRow; else yearlyData.unshift(yRow);
+}
+
+/* NIFTY 50 closes (lazy). Used by the cumulative overlay and the monthly change column. */
+let _niftyHist = null, _niftyLoad = null;
+function loadNifty() {
+  _niftyLoad = _niftyLoad || fetch('/api/nifty-history').then(r => r.ok ? r.json() : null).catch(() => null).then(rows => {
+    if (!Array.isArray(rows) || !rows.length) { _niftyLoad = null; return; } // allow a retry on the next visit
+    _niftyHist = rows.map(r => ({ ...r, dt: parseNSEDate(r.date) })).filter(r => r.dt).sort((a, b) => a.dt - b.dt);
+    recomputeRollups(); renderRollupTables(); renderHistoryChart();
+  });
+  return _niftyLoad;
+}
+/* Month-end close vs the previous month-end close, in %. null while closes are unavailable. */
+function niftyMonthChange(moKey) {
+  if (!_niftyHist) return null;
+  const last = k => { let c = null; for (const r of _niftyHist) if (r.dt.getFullYear() * 12 + r.dt.getMonth() === k) c = r.close; return c; };
+  const a = last(moKey - 1), b = last(moKey);
+  return a && b ? (b / a - 1) * 100 : null;
 }
 
 /* ── 30-session signal replay strip (hero) ──
@@ -485,14 +340,12 @@ function renderStickyKpi() {
   const el = document.getElementById('stickyKpi');
   if (!el || !dailyData.length || dailyData[0].d === 'N/A') return;
   const d = dailyData[0];
-  const clr = v => v >= 0 ? 'var(--green)' : 'var(--red)';
+  const leg = (name, v) => `<span class="sk-item">${name} <b style="color:${v >= 0 ? 'var(--green)' : 'var(--red)'}">${fmt(v).replace(' Cr', '<span class="sk-cr"> Cr</span>')}</b></span>`;
   const fresh = (window.MCFresh && MCFresh.assess(d.d)) || { status: 'fresh' };
   el.innerHTML =
     `<span class="sk-dot ${fresh.status === 'fresh' ? '' : fresh.status}" title="${fresh.status === 'fresh' ? 'Up to date' : 'Data is ' + (fresh.behind || 0) + ' session(s) behind'}"></span>` +
-    `<span class="sk-item">${escapeHtml(d.d)}</span>` +
-    `<span class="sk-item">FII <b style="color:${clr(d.fn)}">${fmt(d.fn)}</b></span>` +
-    `<span class="sk-item">DII <b style="color:${clr(d.dn)}">${fmt(d.dn)}</b></span>` +
-    `<span class="sk-item">Net <b style="color:${clr(d.fn + d.dn)}">${fmt(d.fn + d.dn)}</b></span>` +
+    `<span class="sk-item sk-date">${escapeHtml(d.d)}</span>` +
+    leg('FII', d.fn) + leg('DII', d.dn) + leg('Net', d.fn + d.dn) +
     `<span class="sk-up" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>`;
   if (!_stickyKpiWired) {
     _stickyKpiWired = true;
@@ -871,29 +724,13 @@ function renderDashboard() {
     document.getElementById('pDii').className = dailyData[0].dn > 0 ? 't-green' : 't-red';
   }
 
-  // Heatmap Render
-  let fHtml = '', dHtml = '';
-  for(let i=0; i<45; i++) {
-    let ref = dailyData[i % dailyData.length];
-    let fv = i<dailyData.length? ref.fn : ref.fn * (1-(i/100));
-    let dv = i<dailyData.length? ref.dn : ref.dn * (1-(i/100));
-    let dt = i<dailyData.length? ref.d : `Day -${i}`;
-    
-    fHtml += `<div class="cal-cell ${getHeatClass(fv, 15000)}" data-tip="${dt}: ${fmt(fv)}"></div>`;
-    dHtml += `<div class="cal-cell ${getHeatClass(dv, 15000)}" data-tip="${dt}: ${fmt(dv)}"></div>`;
-  }
-  const fiiHeat = document.getElementById('fii-heatmap');
-  const diiHeat = document.getElementById('dii-heatmap');
-  if (fiiHeat) fiiHeat.innerHTML = fHtml;
-  if (diiHeat) diiHeat.innerHTML = dHtml;
-
   // Daily Flow Render
   filterDaily('all', document.getElementById('fBtn-all'));
 
-  // Other Tables
-  document.getElementById('tbWeekly').innerHTML = weeklyData.map(d => {const t=d.fn+d.dn; return `<tr><td style="color:var(--t2)">${d.w}</td><td class="${fC(d.fn)}">${fmt(d.fn)}${getBar(d.fn, 40000)}</td><td class="${fC(d.dn)}">${fmt(d.dn)}${getBar(d.dn, 40000)}</td><td class="${fC(t)}">${fmt(t)}</td><td><span class="${t>0?'mb-bull bull':'mb-bear bear'} mom-badge os-badge" title="${t>0?'FII + DII net buying this week = Bullish, money is flowing in':'FII + DII net selling this week = Bearish, money is flowing out'}"><i class="os-dot"></i>${t>0?'Bullish: Net Buying':'Bearish: Net Selling'}</span></td></tr>`}).join('');
-  document.getElementById('tbMonthly').innerHTML = monthlyData.map(d => {const t=d.fn+d.dn; const ncCls=d.nc.includes('+')?'pos':d.nc.includes('-')?'neg':''; return `<tr><td style="color:var(--t2); font-weight:700;">${d.m}</td><td class="${fC(d.fn)}">${fmt(d.fn)}${getBar(d.fn, 150000)}</td><td class="${fC(d.dn)}">${fmt(d.dn)}${getBar(d.dn, 150000)}</td><td class="${fC(t)}" style="font-weight:800; font-size:14px;">${fmt(t)}</td><td class="${ncCls}">${d.nc}</td></tr>`}).join('');
-  document.getElementById('tbYearly').innerHTML = yearlyData.map(d => {const t=d.fn+d.dn; return `<tr><td style="color:var(--t1); font-weight:800; font-size:15px;">${d.y}</td><td class="${fC(d.fn)}">${fmt(d.fn)}${getBar(d.fn, 400000)}</td><td class="${fC(d.dn)}">${fmt(d.dn)}${getBar(d.dn, 800000)}</td><td class="${fC(t)}" style="font-weight:800;">${fmt(t)}</td><td style="color:var(--t3); font-weight:700;">${d.fn<0&&d.dn>0? (d.dn/Math.abs(d.fn)).toFixed(2)+'x' : 'N/A'}</td></tr>`}).join('');
+  renderRollupTables();
+  renderRecords();
+  renderIsoMatrix3D();
+  renderHistoryChart();
 
   // ── Phase 8: Populate Matrices Summary Stats ──
   const el = id => document.getElementById(id);
@@ -906,6 +743,41 @@ function renderDashboard() {
   if (el('mx-bloodbath')) el('mx-bloodbath').innerText = bloodbathDays;
 
   renderCommandCenter();
+}
+
+/* Weekly / Monthly / Annual tables. Signal words come from MCChronicle so chart and table always agree. */
+function renderRollupTables() {
+  const put = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+  const top = (rows) => Math.max(1, ...rows.map(d => Math.max(Math.abs(d.fn), Math.abs(d.dn))));
+  const flow = (v, max) => `<td class="${fC(v)}">${fmt(v)}${getBar(v, max)}</td>`;
+  const row = (label, d, max, last) => `<tr><td class="fc-period">${label}</td>${flow(d.fn, max)}${flow(d.dn, max)}<td class="${fC(d.fn + d.dn)}"><b>${fmt(d.fn + d.dn)}</b></td>${last}</tr>`;
+  const wm = top(weeklyData), mm = top(monthlyData), ym = top(yearlyData);
+  put('tbWeekly', weeklyData.map(d => { const s = MCChronicle.signal(d); return row(d.w, d, wm, `<td title="${escapeHtml(s.why)}">${s.word}</td>`); }).join(''));
+  put('tbMonthly', monthlyData.map(d => row(d.m, d, mm, d.nc == null ? '<td title="NIFTY closes are not available right now">—</td>' : `<td class="${fC(d.nc)}">${d.nc >= 0 ? '+' : ''}${d.nc.toFixed(1)}%</td>`)).join(''));
+  put('tbYearly', yearlyData.map(d => row(d.y, d, ym, `<td>${d.fn < 0 && d.dn > 0 ? (d.dn / -d.fn).toFixed(2) + 'x' : '—'}</td>`)).join(''));
+}
+
+/* Records in the archive: extremes and longest streaks, each opening its session */
+function renderRecords() {
+  const box = document.getElementById('fcRecords');
+  if (!box || !dailyData.length || dailyData[0].d === 'N/A') return;
+  const best = (k, dir) => dailyData.reduce((a, d) => (d[k] - a[k]) * dir > 0 ? d : a);
+  const streak = (k, dir) => {
+    let top = { n: 0 }, run = null;
+    dailyData.forEach((d, i) => { // newest → oldest
+      if (d[k] * dir > 0) { run = run && !gapAfter(i - 1) ? run : { n: 0, sum: 0, to: d.d }; run.n++; run.sum += d[k]; run.from = d.d; if (run.n > top.n) top = run; }
+      else run = null;
+    });
+    return top;
+  };
+  const day = (label, k, dir) => { const d = best(k, dir); return d[k] * dir > 0 ? { label, v: fmt(Math.round(d[k])), c: fC(d[k]), note: d.d, open: d.d } : null; };
+  const run = (label, k, dir) => { const s = streak(k, dir); return s.n ? { label, v: `${s.n} sessions`, c: dir > 0 ? 'pos' : 'neg', note: `${s.from} to ${s.to} · ${fmt(Math.round(s.sum))}`, open: s.to } : null; };
+  box.innerHTML = [
+    day('Biggest FII buying day', 'fn', 1), day('Biggest FII selling day', 'fn', -1), run('Longest FII buying run', 'fn', 1), run('Longest FII selling run', 'fn', -1),
+    day('Biggest DII buying day', 'dn', 1), day('Biggest DII selling day', 'dn', -1), run('Longest DII buying run', 'dn', 1), run('Longest DII selling run', 'dn', -1)
+  ].filter(Boolean).map(r => `<button type="button" class="fc-rec" onclick="openSession('${escapeHtml(r.open)}')"><span>${r.label}</span><b class="${r.c}">${r.v}</b><small>${escapeHtml(r.note)}</small></button>`).join('');
+  const since = document.getElementById('fcRecordsSince');
+  if (since) since.textContent = `Since ${dailyData[dailyData.length - 1].d}. Select one to open that session.`;
 }
 
 function getFlowScore(data, days = 5) {
@@ -1107,273 +979,6 @@ function renderCommandCenter() {
   }
 }
 
-/* ── MARKET STRENGTH ── */
-function renderMarketStrength() {
-  if (!dailyData || dailyData.length < 2) return;
-
-  const CR = 50; // ₹ Cr scale normaliser for Score
-
-  // ── helpers ──────────────────────────────────────────────
-  const clamp = (v,lo,hi) => Math.max(lo, Math.min(hi, v));
-
-  // ── 5-day slice ──────────────────────────────────────────
-  const slice5 = dailyData.slice(0, 5);
-  const fii5   = slice5.map(d => d.fn);
-  const dii5   = slice5.map(d => d.dn);
-  const fiiSum = fii5.reduce((a,b)=>a+b, 0);
-  const diiSum = dii5.reduce((a,b)=>a+b, 0);
-  const fiiAvg = fiiSum / 5;
-  const diiAvg = diiSum / 5;
-  const netliq5 = slice5.map(d => d.fn + d.dn);
-  const netAvg  = netliq5.reduce((a,b)=>a+b,0) / 5;
-
-  // Cumulative net liq over available data
-  const cumNet  = dailyData.reduce((a,d)=>a+d.fn+d.dn, 0);
-
-  // ── Flow Score (0–100) ───────────────────────────────────
-  // DII > 0 is bullish (+), FII > 0 is bullish (+), FII selling offset by DII
-  let rawScore = 50;
-  rawScore += clamp(fiiAvg / 500, -25, 25);    // FII component  (-25 to +25)
-  rawScore += clamp(diiAvg / 300, -15, 15);    // DII component  (-15 to +15)
-  rawScore += clamp(netAvg / 600, -10, 10);    // Net liquidity  (-10 to +10)
-  const score = Math.round(clamp(rawScore, 0, 100));
-
-  // ── Update gauge ─────────────────────────────────────────
-  const arc = document.getElementById('ms-gauge-arc');
-  const scoreEl = document.getElementById('ms-score');
-  const labelEl = document.getElementById('ms-score-label');
-  if (arc && scoreEl) {
-    // Full arc length ~157; offset 157=empty, 0=full. Scale 0‒100 → 157‒0
-    const offset = 157 - Math.round((score / 100) * 157);
-    const gColor = score >= 60 ? 'var(--green)' : score >= 40 ? '#F59E0B' : 'var(--red)';
-    arc.setAttribute('stroke-dashoffset', offset);
-    arc.setAttribute('stroke', gColor);
-    scoreEl.innerText = score;
-    scoreEl.style.color = gColor;
-  }
-  if (labelEl) {
-    if      (score >= 70) { labelEl.innerText = 'BULL REGIME';    labelEl.style.color='var(--green)'; }
-    else if (score >= 55) { labelEl.innerText = 'MILD BULLISH';   labelEl.style.color='var(--green)'; }
-    else if (score >= 45) { labelEl.innerText = 'NEUTRAL ZONE';   labelEl.style.color='var(--t3)'; }
-    else if (score >= 30) { labelEl.innerText = 'MILD BEARISH';   labelEl.style.color='var(--red)'; }
-    else                  { labelEl.innerText = 'BEAR REGIME';    labelEl.style.color='var(--red)'; }
-  }
-
-  // ── FII 5-Day Trend ──────────────────────────────────────
-  const fiiTrendEl   = document.getElementById('ms-fii-trend');
-  const fiiStreakEl  = document.getElementById('ms-fii-streak');
-  const fiiBuyDays   = fii5.filter(v=>v>0).length;
-  const fiiSellDays  = fii5.filter(v=>v<0).length;
-  let fiiArr, fiiColor;
-  if (fiiBuyDays >= 4)       { fiiArr='▲▲▲'; fiiColor='var(--green)'; }
-  else if (fiiBuyDays === 3) { fiiArr='▲▲'; fiiColor='var(--green)'; }
-  else if (fiiSellDays >= 4) { fiiArr='▼▼▼'; fiiColor='var(--red)'; }
-  else if (fiiSellDays === 3){ fiiArr='▼▼'; fiiColor='var(--red)'; }
-  else                       { fiiArr='◀▶'; fiiColor='var(--t3)'; }
-  if (fiiTrendEl) { fiiTrendEl.innerText=fiiArr; fiiTrendEl.style.color=fiiColor; }
-  if (fiiStreakEl) fiiStreakEl.innerText = `${fiiBuyDays}B / ${fiiSellDays}S  |  Avg: ${fmt(fiiAvg)}`;
-
-  // ── DII 5-Day Trend ──────────────────────────────────────
-  const diiTrendEl  = document.getElementById('ms-dii-trend');
-  const diiStreakEl = document.getElementById('ms-dii-streak');
-  const diiBuyDays  = dii5.filter(v=>v>0).length;
-  const diiSellDays = dii5.filter(v=>v<0).length;
-  let diiArr, diiColor;
-  if (diiBuyDays >= 4)       { diiArr='▲▲▲'; diiColor='var(--green)'; }
-  else if (diiBuyDays === 3) { diiArr='▲▲'; diiColor='var(--green)'; }
-  else if (diiSellDays >= 4) { diiArr='▼▼▼'; diiColor='var(--red)'; }
-  else if (diiSellDays === 3){ diiArr='▼▼'; diiColor='var(--red)'; }
-  else                       { diiArr='◀▶'; diiColor='var(--t3)'; }
-  if (diiTrendEl) { diiTrendEl.innerText=diiArr; diiTrendEl.style.color=diiColor; }
-  if (diiStreakEl) diiStreakEl.innerText = `${diiBuyDays}B / ${diiSellDays}S  |  Avg: ${fmt(diiAvg)}`;
-
-  // ── Net Liquidity ─────────────────────────────────────────
-  const nlEl  = document.getElementById('ms-netliq');
-  const nlCum = document.getElementById('ms-netliq-cum');
-  if (nlEl)  { nlEl.innerText = fmt(netAvg); nlEl.style.color = netAvg>=0?'var(--green)':'var(--red)'; }
-  if (nlCum) { nlCum.innerText = fmt(cumNet); nlCum.style.color = cumNet>=0?'var(--green)':'var(--red)'; }
-
-  // ── Signal Cards ─────────────────────────────────────────
-  // Regime Signal
-  const regimeEl = document.getElementById('ms-regime');
-  if (regimeEl) {
-    const txt = score>=65?' Bull – Accumulate':score>=50?' Mild Bull – Cautious':score>=35?' Neutral – Wait':score>=20?' Bear – Defend':' Deep Bear – Exit';
-    regimeEl.innerText = txt;
-    regimeEl.style.color = score>=50?'var(--green)':score>=35?'#F59E0B':'var(--red)';
-  }
-
-  // FII/DII Divergence
-  const divEl = document.getElementById('ms-diverge');
-  if (divEl) {
-    const fiiSelling = fiiAvg < -3000;
-    const diiBuying  = diiAvg >  3000;
-    if (fiiSelling && diiBuying) { divEl.innerText='⚡ FII Dumping / DII Absorbing'; divEl.style.color='#F59E0B'; }
-    else if (!fiiSelling && !diiBuying && fiiAvg>3000&&diiAvg>3000) { divEl.innerText='✅ Both Buying'; divEl.style.color='var(--green)'; }
-    else if (fiiSelling && !diiBuying) { divEl.innerText=' FII Selling / DII Weak'; divEl.style.color='var(--red)'; }
-    else if (fiiAvg>0 && diiAvg>0) { divEl.innerText=' Both Positive'; divEl.style.color='var(--green)'; }
-    else { divEl.innerText=' Mixed Signals'; divEl.style.color='var(--t3)'; }
-  }
-
-  // FII Pressure
-  const fpEl = document.getElementById('ms-fii-pressure');
-  if (fpEl) {
-    const p = Math.abs(fiiAvg);
-    const txt = p>15000?' Extreme':p>7000?' High':p>2000?'Moderate':'Low / Neutral';
-    const isPos = fiiAvg >= 0;
-    fpEl.innerText = isPos ? `Buying | ${txt}` : `Selling | ${txt}`;
-    fpEl.style.color = isPos ? 'var(--green)' : 'var(--red)';
-  }
-
-  // DII Absorption
-  const daEl = document.getElementById('ms-dii-abs');
-  if (daEl) {
-    const ratio = fiiAvg < 0 ? Math.abs(diiAvg / (fiiAvg||1)) : null;
-    if (ratio === null) { daEl.innerText = 'FII Not Selling'; daEl.style.color='var(--t3)'; }
-    else if (ratio >= 1.5) { daEl.innerText=`Full Cover: ${ratio.toFixed(2)}x`; daEl.style.color='var(--green)'; }
-    else if (ratio >= 0.8) { daEl.innerText=`Partial: ${ratio.toFixed(2)}x`; daEl.style.color='#F59E0B'; }
-    else { daEl.innerText=`Weak: ${ratio.toFixed(2)}x`; daEl.style.color='var(--red)'; }
-  }
-
-  // ── 10-Session Table ──────────────────────────────────────
-  const tbody = document.getElementById('ms-table-body');
-  if (tbody) {
-    const rows = dailyData.slice(0, 10).map(d => {
-      const nl  = d.fn + d.dn;
-      const rs  = Math.round(clamp(50 + (d.fn/500) + (d.dn/300) + (nl/600), 0, 100));
-      const sig = rs>=65?'<span style="color:var(--green);font-weight:800;">BULL</span>'
-                  :rs>=50?'<span style="color:#84CC16;font-weight:700;">MILD +</span>'
-                  :rs>=35?'<span style="color:#F59E0B;font-weight:700;">NEUTRAL</span>'
-                         :'<span style="color:var(--red);font-weight:800;">BEAR</span>';
-      const rc   = i => i>=0 ? 'color:var(--green)' : 'color:var(--red)';
-      return `<tr style="border-bottom:1px solid var(--sep2);">
-        <td style="padding:8px 10px;color:var(--t2);white-space:nowrap;">${d.d}</td>
-        <td style="padding:8px 10px;text-align:right;${rc(d.fn)};font-weight:700;">${fmt(d.fn)}</td>
-        <td style="padding:8px 10px;text-align:right;${rc(d.dn)};font-weight:700;">${fmt(d.dn)}</td>
-        <td style="padding:8px 10px;text-align:right;${rc(nl)};">${fmt(nl)}</td>
-        <td style="padding:8px 10px;text-align:center;">${sig}</td>
-      </tr>`;
-    }).join('');
-    tbody.innerHTML = rows;
-  }
-  renderStockStrengthMeter();
-  renderHeatmaps();
-  initTables();
-}
-
-/* ── STOCK STRENGTH METER ── */
-function renderStockStrengthMeter() {
-  if (!dailyData || dailyData.length < 2) return;
-
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const CAP = 15000; // ₹Cr cap for bar normalisation
-
-  // 10-day slice
-  const slice10 = dailyData.slice(0, Math.min(10, dailyData.length));
-  const fiiCash10 = slice10.map(d => d.fn);
-  const diiCash10 = slice10.map(d => d.dn);
-  const fiiAvg10  = fiiCash10.reduce((a, b) => a + b, 0) / slice10.length;
-  const diiAvg10  = diiCash10.reduce((a, b) => a + b, 0) / slice10.length;
-
-  // Momentum: how many of the 10 days had net (fn+dn) > 0
-  const posDays   = slice10.filter(d => (d.fn + d.dn) > 0).length;
-  const momPct    = (posDays / slice10.length) * 100; // 0–100
-
-  // Absorption: DII / |FII| when FII < 0 (last day)
-  const latest    = dailyData[0];
-  const absRatio  = latest.fn < 0 ? (latest.dn / Math.abs(latest.fn || 1)) : null;
-
-  // Cumulative net
-  const cumNet    = dailyData.reduce((a, d) => a + d.fn + d.dn, 0);
-
-  // ── Score computation (0–100) ──
-  let raw = 50;
-  raw += clamp(fiiAvg10 / 400, -25, 25);  // FII cash: ±25
-  raw += clamp(diiAvg10 / 280, -15, 15);  // DII cash: ±15
-  raw += clamp((momPct - 50) / 5, -10, 10); // Momentum: ±10 (>50%=bull)
-  if (absRatio !== null) raw += clamp((absRatio - 0.8) * 5, -5, 5); // Absorption nudge
-  const score = Math.round(clamp(raw, 0, 100));
-
-  // ── Needle angle: score 0→-90°, 50→0°, 100→+90° ──
-  const deg = -90 + (score / 100) * 180;
-  const needle = document.getElementById('ssm-needle');
-  if (needle) needle.setAttribute('transform', `rotate(${deg}, 160, 160)`);
-
-  // ── Score: text + colour ──
-  const gColor = score >= 65 ? '#00D09E' : score >= 50 ? '#84CC16' : score >= 35 ? '#F59E0B' : score >= 20 ? '#F97316' : '#EF4444';
-  const scoreText = document.getElementById('ssm-score-text');
-  if (scoreText) { scoreText.textContent = score; scoreText.setAttribute('fill', gColor); }
-
-  // ── Label + signal ──
-  let label, signal;
-  if      (score >= 80) { label = ' STRONG BULL';   signal = 'Broad institutional buying across FII & DII. Accumulation environment. High confidence for longs.'; }
-  else if (score >= 65) { label = '📈 BULLISH';       signal = 'FII returning + DII supporting. Net flows clearly positive. Favorable for equity longs.'; }
-  else if (score >= 50) { label = ' MILD BULLISH';  signal = 'Marginal net buying bias. DII providing support. Watch for FII follow-through before high-conviction entries.'; }
-  else if (score >= 40) { label = ' NEUTRAL';       signal = 'Mixed institutional signals. No clear directional edge from flows. Wait for confirmation.'; }
-  else if (score >= 25) { label = ' MILD BEARISH';  signal = 'FII selling outpacing DII absorption. Cautious approach advised. Reduce fresh long exposure.'; }
-  else                  { label = ' BEAR REGIME';   signal = 'Sustained FII outflows with weak DII support. Distribution in progress. Defensive positioning recommended.'; }
-
-  const labelEl  = document.getElementById('ssm-label');
-  const signalEl = document.getElementById('ssm-signal');
-  if (labelEl)  { labelEl.textContent = label; labelEl.style.color = gColor; }
-  if (signalEl) { signalEl.textContent = signal; }
-
-  // ── Badge ──
-  const badge = document.getElementById('ssm-badge');
-  if (badge) {
-    badge.textContent = score >= 65 ? 'BULLISH' : score >= 40 ? 'NEUTRAL' : 'BEARISH';
-    badge.style.color = gColor;
-    badge.style.background = `${gColor}22`;
-  }
-
-  // ── FII Cash bar (bi-directional from center) ──
-  const fiiBg = fiiAvg10 >= 0 ? '#00D09E' : '#EF4444';
-  const fiiW   = Math.min(Math.abs(fiiAvg10) / CAP * 50, 50); // max 50% of width
-  const fiiBar = document.getElementById('ssm-fii-bar');
-  const fiiVal = document.getElementById('ssm-fii-val');
-  if (fiiBar) {
-    fiiBar.style.background = fiiBg;
-    if (fiiAvg10 >= 0) { fiiBar.style.left = '50%'; fiiBar.style.width = fiiW + '%'; }
-    else               { fiiBar.style.left = (50 - fiiW) + '%'; fiiBar.style.width = fiiW + '%'; }
-  }
-  if (fiiVal) { fiiVal.textContent = fmt(Math.round(fiiAvg10)); fiiVal.style.color = fiiBg; }
-
-  // ── DII Cash bar ──
-  const diiBg = diiAvg10 >= 0 ? '#00D09E' : '#EF4444';
-  const diiW   = Math.min(Math.abs(diiAvg10) / CAP * 50, 50);
-  const diiBar = document.getElementById('ssm-dii-bar');
-  const diiVal = document.getElementById('ssm-dii-val');
-  if (diiBar) {
-    diiBar.style.background = diiBg;
-    if (diiAvg10 >= 0) { diiBar.style.left = '50%'; diiBar.style.width = diiW + '%'; }
-    else               { diiBar.style.left = (50 - diiW) + '%'; diiBar.style.width = diiW + '%'; }
-  }
-  if (diiVal) { diiVal.textContent = fmt(Math.round(diiAvg10)); diiVal.style.color = diiBg; }
-
-  // ── Momentum bar (left-to-right 0–100%) ──
-  const momColor = momPct >= 60 ? '#00D09E' : momPct >= 40 ? '#F59E0B' : '#EF4444';
-  const momBar   = document.getElementById('ssm-mom-bar');
-  const momVal   = document.getElementById('ssm-mom-val');
-  if (momBar) { momBar.style.width = momPct + '%'; momBar.style.background = momColor; }
-  if (momVal) { momVal.textContent = `${posDays} / ${slice10.length} days`; momVal.style.color = momColor; }
-
-  // ── Absorption mini-stats ──
-  const absEl    = document.getElementById('ssm-abs');
-  const cumEl    = document.getElementById('ssm-cum');
-  const latestEl = document.getElementById('ssm-latest');
-  if (absEl) {
-    if (absRatio === null) { absEl.textContent = 'N/A (FII +ve)'; absEl.style.color = 'var(--green)'; }
-    else if (absRatio >= 1.5) { absEl.textContent = `Full ${absRatio.toFixed(2)}x`; absEl.style.color = '#00D09E'; }
-    else if (absRatio >= 0.8) { absEl.textContent = `Part ${absRatio.toFixed(2)}x`; absEl.style.color = '#F59E0B'; }
-    else { absEl.textContent = `Weak ${absRatio.toFixed(2)}x`; absEl.style.color = '#EF4444'; }
-  }
-  if (cumEl)  { cumEl.textContent = fmt(cumNet); cumEl.style.color = cumNet >= 0 ? 'var(--green)' : 'var(--red)'; }
-  if (latestEl) {
-    const ld = latest.fn + latest.dn;
-    latestEl.textContent = fmt(ld);
-    latestEl.style.color = ld >= 0 ? 'var(--green)' : 'var(--red)';
-  }
-}
-
 /* track active quick-filter so date-range can co-operate */
 let _activeFilter = 'all';
 let _activeBtnEl  = null;
@@ -1434,6 +1039,7 @@ function filterDaily(type, btn) {
   currPageDaily = 1; // reset to page 1 on filter
   
   renderDailyTable();
+  if (_historyChartMode === 'daily') renderHistoryChart(); // filters drive the chart too
 }
 
 function changePage(dir) {
@@ -1469,14 +1075,11 @@ function renderDailyTable() {
     const totalLiq = d.fn + d.dn;
     const dotClass = d.fn < -5000 ? 'hot' : d.fn < -2000 ? 'warm' : d.fn > 2000 ? 'cool' : 'neutral';
     
-    // Check if real timestamp exists (from backfill/history), else use general
-    const tsStr = (d._source || '') !== '' ? `<div style="font-size:9px; color:var(--t4); margin-top:2px;">🕒 ${d._source === 'live-fetch' ? 'Live' : 'Estimated Data'}</div>` : '';
-
     const mainRow = `<tr class="row-expandable" data-row-idx="${actIdx}" onclick="toggleRowDetail(${actIdx})">` +
       `<td style="color:var(--t2)">` +
         `<div style="display:flex; align-items:center; gap:6px;">` +
           `<span class="sparkdot ${dotClass}"></span>` +
-          `<div><div style="font-weight:700;">${d.d}</div>${tsStr}</div>` +
+          `<div style="font-weight:700;">${d.d}</div>` +
         `</div>` +
       `</td>` +
       (d.p ? NA_CELL : `<td class="pos" style="opacity:0.6">${fmt(d.fb)}</td><td class="neg" style="opacity:0.6">${fmt(-d.fs)}</td>`) +
@@ -1717,28 +1320,24 @@ function scheduleNextRefresh() {
   refreshTimer = setTimeout(() => fetchLiveNSE(false), getRefreshInterval());
 }
 
-async function injectLiveRow(d) {
-  // Parse incoming date and compare with current latest
-  const incomingDate = parseNSEDate(d.date);
-  const currentDate  = parseNSEDate(dailyData[0].d);
-  
-  if (dailyData[0].d === d.date) {
-    // Same date: update in-place
-    dailyData[0] = { ...dailyData[0], d: d.date, fb: d.fii_buy, fs: d.fii_sell, fn: d.fii_net, db: d.dii_buy, ds: d.dii_sell, dn: d.dii_net };
-  } else if (incomingDate && currentDate && incomingDate > currentDate) {
-    // Incoming is NEWER: insert at front
-    dailyData.unshift({ d: d.date, fb: d.fii_buy, fs: d.fii_sell, fn: d.fii_net, db: d.dii_buy, ds: d.dii_sell, dn: d.dii_net });
-  } else {
-    // Incoming is OLDER or same: find and update existing entry, or ignore
-    const existingIdx = dailyData.findIndex(row => row.d === d.date);
-    if (existingIdx >= 0) {
-      dailyData[existingIdx] = { ...dailyData[existingIdx], d: d.date, fb: d.fii_buy, fs: d.fii_sell, fn: d.fii_net, db: d.dii_buy, ds: d.dii_sell, dn: d.dii_net };
-    }
-    // Don't re-render for older data
-    return;
-  }
+/* Raw archive row (fii_buy, …) → the compact shape of /api/history-full. Unpublished gross legs stay null. */
+const FAO_KEYS = ['fii_idx_fut', 'fii_idx_call', 'fii_idx_put', 'fii_stk_fut', 'dii_idx_fut', 'dii_stk_fut'].flatMap(k => [k + '_long', k + '_short']).concat('pcr', 'sentiment_score');
+function rowFromRaw(h) {
+  const p = h._partial || h.fii_buy == null ? 1 : 0, leg = v => p ? null : v;
+  const out = { d: h.date, p, fb: leg(h.fii_buy), fs: leg(h.fii_sell), fn: h.fii_net, db: leg(h.dii_buy), ds: leg(h.dii_sell), dn: h.dii_net };
+  if (h.fii_idx_fut_long || h.fii_idx_fut_short) FAO_KEYS.forEach(k => { out[k] = h[k]; });
+  return out;
+}
 
-  renderDashboard();
+async function injectLiveRow(d) {
+  const row = rowFromRaw(d), incoming = parseNSEDate(row.d), current = parseNSEDate(dailyData[0].d);
+  const i = dailyData.findIndex(r => r.d === row.d);
+  if (i >= 0) {
+    if (row.p && !dailyData[i].p) return; // never trade gross figures we hold for a net-only copy
+    dailyData[i] = { ...dailyData[i], ...row };
+  }
+  else if (incoming && (!current || incoming > current)) dailyData.unshift(row);
+  if (i <= 0) renderDashboard(); // older sessions do not change the headline
 }
 
 /* Server behind the publish calendar → the repo copy may be newer.
@@ -1923,125 +1522,6 @@ function renderDetailChart(idx, d) {
   });
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
- *  MATRIX VIEW TOGGLE (Table vs Visual Chart)
- * ═══════════════════════════════════════════════════════════════════════════ */
-
-let _matrixChart = null;
-
-function setMatrixView(mode) {
-  const tableCont = document.getElementById('matrix-table-container');
-  const chartCont = document.getElementById('matrix-chart-container');
-  const btnTable = document.getElementById('btnViewTable');
-  const btnChart = document.getElementById('btnViewChart');
-  
-  if (mode === 'chart') {
-    if (tableCont) tableCont.style.display = 'none';
-    if (chartCont) chartCont.classList.add('visible');
-    if (btnTable) btnTable.classList.remove('active');
-    if (btnChart) btnChart.classList.add('active');
-    renderMatrixChart();
-  } else {
-    if (tableCont) tableCont.style.display = '';
-    if (chartCont) chartCont.classList.remove('visible');
-    if (btnTable) btnTable.classList.add('active');
-    if (btnChart) btnChart.classList.remove('active');
-  }
-}
-
-function renderMatrixChart() {
-  const canvas = document.getElementById('matrixChart');
-  if (!canvas || !dailyData.length || typeof Chart === 'undefined') return;
-  
-  const ctx = canvas.getContext('2d');
-  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
-  const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
-  const textColor = isDark ? '#a0a0a0' : '#666';
-
-  // Take the data in chronological order (reversed from descending)
-  const data = [...dailyData].reverse();
-  const labels = data.map(d => d.d);
-  const fiiNet = data.map(d => d.fn);
-  const diiNet = data.map(d => d.dn);
-  const totalLiq = data.map(d => d.fn + d.dn);
-  
-  if (_matrixChart) _matrixChart.destroy();
-  
-  _matrixChart = new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels,
-      datasets: [
-        {
-          label: 'FII Net',
-          data: fiiNet,
-          backgroundColor: fiiNet.map(v => v >= 0 ? 'rgba(10,209,166,0.75)' : 'rgba(239,68,68,0.75)'),
-          borderRadius: 3,
-          borderSkipped: false,
-          barPercentage: 0.35,
-          categoryPercentage: 0.8,
-          order: 2,
-        },
-        {
-          label: 'DII Net',
-          data: diiNet,
-          backgroundColor: diiNet.map(v => v >= 0 ? 'rgba(10,209,166,0.4)' : 'rgba(239,68,68,0.4)'),
-          borderRadius: 3,
-          borderSkipped: false,
-          barPercentage: 0.35,
-          categoryPercentage: 0.8,
-          order: 3,
-        },
-        {
-          label: 'Net Liquidity',
-          data: totalLiq,
-          type: 'line',
-          borderColor: isDark ? 'rgba(240,112,32,0.9)' : 'rgba(240,112,32,0.8)',
-          backgroundColor: 'transparent',
-          borderWidth: 2.5,
-          pointRadius: 4,
-          pointBackgroundColor: totalLiq.map(v => v >= 0 ? '#0ad1a6' : '#ef4444'),
-          pointBorderColor: 'transparent',
-          tension: 0.3,
-          order: 1,
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: {
-          position: 'top',
-          labels: { color: textColor, font: { size: 11, weight: '600' }, usePointStyle: true, pointStyle: 'rectRounded', padding: 16 }
-        },
-        tooltip: {
-          backgroundColor: isDark ? 'rgba(10,15,28,0.95)' : 'rgba(255,255,255,0.95)',
-          titleColor: isDark ? '#fff' : '#111',
-          bodyColor: isDark ? '#ccc' : '#444',
-          borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
-          borderWidth: 1,
-          padding: 12,
-          cornerRadius: 8,
-          callbacks: { label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.raw)}` }
-        }
-      },
-      scales: {
-        x: {
-          grid: { display: false },
-          ticks: { color: textColor, font: { size: 9, weight: '600' }, maxRotation: 45 }
-        },
-        y: {
-          grid: { color: gridColor },
-          ticks: { color: textColor, font: { size: 10 }, callback: v => fmt(v) },
-          border: { display: false }
-        }
-      }
-    }
-  });
-}
-
 window.toggleSectorChart = function() {
     const card = document.getElementById('sec-chart-card');
     const btn = document.getElementById('btnToggleSecChart');
@@ -2053,20 +1533,6 @@ window.toggleSectorChart = function() {
     } else {
         card.style.display = 'none';
         btn.innerHTML = 'View Interactive Sector Chart';
-    }
-};
-
-window.toggleFnoChart = function() {
-    const cont = document.getElementById('fno-chart-container');
-    const btn = document.getElementById('btnToggleFnoChart');
-    if (cont.style.display === 'none') {
-        cont.style.display = 'block';
-        btn.innerHTML = 'Hide Positioning Chart';
-        renderFnoHistoryChart();
-        setTimeout(() => cont.scrollIntoView({behavior: 'smooth', block: 'center'}), 100);
-    } else {
-        cont.style.display = 'none';
-        btn.innerHTML = 'Show Historical Positioning Chart';
     }
 };
 
@@ -2095,40 +1561,13 @@ window.addEventListener('DOMContentLoaded', async () => {
           if (fallbackRes.ok) {
               const rawHistory = await fallbackRes.json();
               // new Date("10-Jun-2026") is Invalid Date in Safari/Firefox — use the NSE parser
-              dailyData = rawHistory.sort((a,b) => parseNSEDate(b.date) - parseNSEDate(a.date)).slice(0, 800).map(h => ({
-                  d: h.date, fb: h.fii_buy || 0, fs: h.fii_sell || 0, fn: h.fii_net || 0,
-                  db: h.dii_buy || 0, ds: h.dii_sell || 0, dn: h.dii_net || 0,
-                  fii_idx_fut_long: h.fii_idx_fut_long, fii_idx_fut_short: h.fii_idx_fut_short,
-                  fii_idx_call_long: h.fii_idx_call_long, fii_idx_call_short: h.fii_idx_call_short,
-                  fii_idx_put_long: h.fii_idx_put_long, fii_idx_put_short: h.fii_idx_put_short,
-                  fii_stk_fut_long: h.fii_stk_fut_long, fii_stk_fut_short: h.fii_stk_fut_short,
-                  dii_idx_fut_long: h.dii_idx_fut_long, dii_idx_fut_short: h.dii_idx_fut_short,
-                  dii_stk_fut_long: h.dii_stk_fut_long, dii_stk_fut_short: h.dii_stk_fut_short,
-                  pcr: h.pcr, sentiment_score: h.sentiment_score
-              }));
+              dailyData = rawHistory.sort((a,b) => parseNSEDate(b.date) - parseNSEDate(a.date)).slice(0, 800).map(rowFromRaw);
               console.log('[INIT] ✅ Loaded fallback history from GitHub');
           }
       } catch (e) {
           console.error('[INIT] Fallback failed', e);
       }
   }
-
-  // Fetch Sector Data sequentially so UI is hydrated on click
-  try {
-      const secRes = await fetch('/api/sectors');
-      if (secRes.ok) {
-          const sdata = await secRes.json();
-          if (sdata && sdata.length > 0) {
-              SECTOR_DATA = sdata;
-              console.log('[INIT] ✅ Loaded backend sector data');
-              // Automatically render if on sector tab
-              if (document.getElementById('t-sector').classList.contains('active')) {
-                  renderSectors();
-              }
-              renderCommandCenter();
-          }
-      }
-  } catch(e) { console.error('[INIT] Sectors API failed', e); }
 
   // Fake skeleton if absolutely nothing loads so UI doesn't crash
   if (!dailyData || dailyData.length === 0) {
@@ -2138,15 +1577,22 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (btn) btn.innerHTML = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg> Force Sync`;
 
   renderDashboard();
-  renderCommandCenter();
-  initCharts();
-  renderIsoMatrix3D(); // Standalone 3D matrix render
-
   scheduleNextRefresh();
   pullNewerFromRepo();      // no wait: renders again only if the repo is ahead
-  switchMainTab('t-hero'); // activate default tab panel
+  loadSectors();            // no wait: the flows must not depend on it
   initTour();
 });
+
+async function loadSectors() {
+  try {
+    const res = await fetch('/api/sectors');
+    const rows = res.ok ? await res.json() : null;
+    if (!rows || !rows.length) return;
+    SECTOR_DATA = rows;
+    renderSectorTape();
+    if (document.getElementById('t-sector').classList.contains('active')) { renderSectors(); renderSectorChart(); }
+  } catch (e) { console.error('[INIT] Sectors API failed', e); }
+}
 
 /* ── First-visit tour (3 steps, skippable, shown once) ── */
 function replayTour() { try { localStorage.removeItem('tour_done'); } catch (e) {} initTour(true); }
@@ -2180,42 +1626,28 @@ function initTour(force) {
 
 // 3. Charts Render & Theme Logic
 let chartHistory = null;
-let _historyChartMode = 'daily'; // Default to daily since the matrix defaults to daily flows
+let _historyChartMode = 'daily';
 let _cumulativeView = false;
-let _niftyHist = null; // [{date:'DD-MMM-YYYY', close}] — lazy-loaded
+let _flowRange = 63; // sessions shown by the daily and cumulative charts; 0 = all
+try { const r = parseInt(sessionStorage.getItem('mc_flowrange'), 10); if (r >= 0) _flowRange = r; } catch (e) {}
 
-function initCharts() {
-  switchHistoryChart('daily');
-}
-
-function switchHistoryChart(mode) {
-  _historyChartMode = mode;
+function setFlowRange(n) {
+  _flowRange = n;
+  try { sessionStorage.setItem('mc_flowrange', String(n)); } catch (e) {}
   renderHistoryChart();
 }
 
 function setFlowView(cumulative) {
   _cumulativeView = cumulative;
-  const bF = document.getElementById('btnFlowView');
-  const bC = document.getElementById('btnCumView');
-  const rng = document.getElementById('cumRange');
-  if (bF) bF.classList.toggle('active', !cumulative);
-  if (bC) bC.classList.toggle('active', cumulative);
-  if (rng) rng.style.display = cumulative ? '' : 'none';
-  if (cumulative && !_niftyHist) {
-    fetch('/api/nifty-history').then(r => r.ok ? r.json() : null).then(rows => {
-      if (Array.isArray(rows)) _niftyHist = rows;
-      renderHistoryChart();
-    }).catch(() => renderHistoryChart());
-  } else {
-    renderHistoryChart();
-  }
+  [['btnFlowView', !cumulative], ['btnCumView', cumulative]].forEach(([id, on]) => { const b = document.getElementById(id); if (b) { b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); } });
+  if (cumulative) loadNifty();
+  renderHistoryChart();
 }
 
 /* Cumulative FII/DII flows with NIFTY 50 overlay — the flows-vs-index view */
 function renderCumulativeChart(ctx, isLight, gridCol, tickCol, labelCol) {
-  const rangeN = parseInt(document.getElementById('cumRange')?.value || '90', 10);
   let rows = [...dailyData].reverse(); // oldest → newest
-  if (rangeN > 0) rows = rows.slice(-rangeN);
+  if (_flowRange > 0) rows = rows.slice(-_flowRange);
 
   const niftyByDate = {};
   (_niftyHist || []).forEach(r => { niftyByDate[r.date] = r.close; });
@@ -2231,12 +1663,12 @@ function renderCumulativeChart(ctx, isLight, gridCol, tickCol, labelCol) {
   });
 
   const datasets = [
-    { label: 'Cumulative FII', data: cumFii, borderColor: '#FB3640', backgroundColor: 'rgba(251,54,64,0.08)', fill: true, tension: .25, pointRadius: 0, borderWidth: 2, yAxisID: 'y' },
-    { label: 'Cumulative DII', data: cumDii, borderColor: isLight ? '#004643' : '#00D09E', backgroundColor: 'rgba(0,208,158,0.08)', fill: true, tension: .25, pointRadius: 0, borderWidth: 2, yAxisID: 'y' }
+    { label: 'Cumulative FII', data: cumFii, borderColor: isLight ? '#2F6FEB' : '#5B93FF', fill: false, tension: .25, pointRadius: 0, borderWidth: 2, yAxisID: 'y' },
+    { label: 'Cumulative DII', data: cumDii, borderColor: isLight ? '#9A6B1F' : '#E0B872', fill: false, tension: .25, pointRadius: 0, borderWidth: 2, yAxisID: 'y' }
   ];
   const hasNifty = nifty.some(v => v != null);
   if (hasNifty) {
-    datasets.push({ label: 'NIFTY 50', data: nifty, borderColor: isLight ? '#2563EB' : '#60A5FA', borderDash: [6, 4], fill: false, tension: .25, pointRadius: 0, borderWidth: 2, yAxisID: 'y1' });
+    datasets.push({ label: 'NIFTY 50', data: nifty, borderColor: isLight ? '#111' : '#fff', borderDash: [6, 4], fill: false, tension: .25, pointRadius: 0, borderWidth: 2, yAxisID: 'y1' });
   }
 
   chartHistory = new Chart(ctx, {
@@ -2251,8 +1683,8 @@ function renderCumulativeChart(ctx, isLight, gridCol, tickCol, labelCol) {
           : ` ${c.dataset.label}: ${fmt(c.raw)}` } }
       },
       scales: {
-        x: { grid: { display: false }, ticks: { color: tickCol, font: { size: 9 }, maxTicksLimit: 10 } },
-        y: { grid: { color: gridCol }, ticks: { color: tickCol, font: { size: 9 }, callback: v => fmt(v) },
+        x: { grid: { display: false }, ticks: { color: tickCol, font: { size: 10 }, maxTicksLimit: 10, maxRotation: 0, autoSkipPadding: 16, callback: i => labels[i].slice(0, 6).replace('-', ' ') } },
+        y: { grid: { color: gridCol }, ticks: { color: tickCol, font: { size: 10 }, callback: v => MCChronicle.axis(v) },
              title: { display: true, text: '₹ Crore (cumulative)', color: tickCol, font: { size: 10 } } },
         ...(hasNifty ? { y1: { position: 'right', grid: { display: false }, ticks: { color: tickCol, font: { size: 9 } },
              title: { display: true, text: 'NIFTY 50', color: tickCol, font: { size: 10 } } } } : {})
@@ -2261,108 +1693,62 @@ function renderCumulativeChart(ctx, isLight, gridCol, tickCol, labelCol) {
   });
 }
 
-function renderHistoryChart() {
-  if (typeof Chart === 'undefined') return; // chart lib failed to load — keep the page alive
-  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-  const gridCol = isLight ? 'rgba(0,15,8,0.05)' : 'rgba(240,237,229,0.05)';
-  const tickCol = isLight ? 'rgba(0,15,8,0.5)' : 'rgba(240,237,229,0.5)';
-  const labelCol = isLight ? 'rgba(0,15,8,0.8)' : 'rgba(240,237,229,0.8)';
-  const fiiCol = isLight ? '#FB3640' : '#FB3640'; // Imperial Red
-  const diiCol = isLight ? '#004643' : '#00D09E'; // Cyprus Green (light) / Mint (dark)
-  const netCol = isLight ? '#2563EB' : '#60A5FA'; // Blue for net liquidity
-
-  if (chartHistory) chartHistory.destroy();
-
-  const canvasEl = document.getElementById('chHistory');
-  if (!canvasEl) return;
-  const ctx = canvasEl.getContext('2d');
-
-  if (_cumulativeView) return renderCumulativeChart(ctx, isLight, gridCol, tickCol, labelCol);
-
-  let sourceData = [];
-  let lblKey = '';
-  
-  if (_historyChartMode === 'daily') {
-    sourceData = [...dailyData].reverse();
-    lblKey = 'd';
-  } else if (_historyChartMode === 'weekly') {
-    sourceData = [...weeklyData].reverse();
-    lblKey = 'w';
-  } else if (_historyChartMode === 'monthly') {
-    sourceData = [...monthlyData].reverse();
-    lblKey = 'm';
-  } else if (_historyChartMode === 'annual') {
-    sourceData = [...yearlyData].reverse();
-    lblKey = 'y';
+/* Rows for the active period, oldest → newest. Daily follows the date fields when set, else the range buttons;
+   quick filters dim the other sessions so the matches keep their place in time. */
+function chronicleRows() {
+  if (_historyChartMode !== 'daily') {
+    const [src, key] = { weekly: [weeklyData, 'w'], monthly: [monthlyData, 'm'], annual: [yearlyData, 'y'] }[_historyChartMode];
+    return [...src].reverse().map(d => ({ ...d, label: d[key], short: _historyChartMode === 'weekly' ? d[key].slice(0, 6) : d[key].replace(/ 20(\d\d)/, " '$1") }));
   }
+  const from = document.getElementById('drFrom')?.value, to = document.getElementById('drTo')?.value;
+  const inDates = d => { const t = parseNSEDate(d.d); return (!from || t >= parseNSEDate(dateInputToNSE(from))) && (!to || t <= parseNSEDate(dateInputToNSE(to))); };
+  let rows = dailyData.filter(d => d.d !== 'N/A');
+  rows = from || to ? rows.filter(inDates) : _flowRange ? rows.slice(0, _flowRange) : rows;
+  const keep = _activeFilter === 'all' ? null : new Set(paginatedFilteredData);
+  return rows.map((d, i) => ({ ...d, label: d.d, short: d.d.slice(0, 6).replace('-', ' '), dim: !!keep && !keep.has(d), gap: i < rows.length - 1 && gapAfter(dailyData.indexOf(d)) })).reverse();
+}
 
-  const lbls = sourceData.map(d => d[lblKey]);
-  const fiiFlows = sourceData.map(d => d.fn);
-  const diiFlows = sourceData.map(d => d.dn);
-  const netFlows = sourceData.map(d => d.fn + d.dn);
+function renderDecode(rows, i, announce) {
+  const box = document.getElementById('fcDecode');
+  if (!box) return;
+  box.setAttribute('aria-live', announce ? 'polite' : 'off'); // speak keyboard moves, not mouse hovers
+  if (i == null) { box.innerHTML = ''; return; }
+  const r = rows[i], daily = _historyChartMode === 'daily', unit = { daily: 'session', weekly: 'week', monthly: 'month', annual: 'year' }[_historyChartMode];
+  const s = MCChronicle.signal(r, daily), t = MCChronicle.trend(rows, i, unit);
+  const legs = (b, x) => !daily ? '' : r.p ? '<small>Gross buy and sell not published</small>' : `<small>Bought ₹${b.toLocaleString('en-IN')} Cr<br>Sold ₹${x.toLocaleString('en-IN')} Cr</small>`;
+  const tile = (k, v, extra) => `<div class="fc-tile"><span>${k}</span><b class="${clr(v)}">${fmt(v)}</b>${extra}</div>`;
+  box.innerHTML = `<div class="fc-when"><strong>${{ weekly: 'Week to ', annual: '' }[_historyChartMode] || ''}${escapeHtml(r.label.replace('*', ''))}</strong>${/\*/.test(r.label) ? '<em>so far</em>' : ''}${daily ? `<button type="button" class="mc-btn sm" onclick="openSession('${escapeHtml(r.d)}')">Open in table</button>` : ''}</div>` +
+    tile('FII net', r.fn, legs(r.fb, r.fs)) + tile('DII net', r.dn, legs(r.db, r.ds)) +
+    tile('Combined', r.fn + r.dn, `<small>${r.fn + r.dn >= 0 ? 'Money came in' : 'Money went out'} on balance</small>`) +
+    `<div class="fc-tile"><span>What it means</span><b>${s.word}</b><small>${escapeHtml(s.why)} ${escapeHtml(t)}</small></div>`;
+}
 
-  chartHistory = new Chart(ctx, {
-    type: 'bar', // Mixed chart
-    data: {
-      labels: lbls,
-      datasets: [
-        {
-          type: 'line',
-          label: 'Net Liquidity',
-          data: netFlows,
-          borderColor: netCol,
-          backgroundColor: 'transparent',
-          borderWidth: 2,
-          pointRadius: 3,
-          pointBackgroundColor: netCol,
-          tension: 0.3,
-          yAxisID: 'y'
-        },
-        {
-          type: 'bar',
-          label: 'FII Net Flow',
-          data: fiiFlows,
-          backgroundColor: fiiCol,
-          borderRadius: 4,
-          borderSkipped: false,
-          yAxisID: 'y'
-        },
-        {
-          type: 'bar',
-          label: 'DII Net Flow',
-          data: diiFlows,
-          backgroundColor: diiCol,
-          borderRadius: 4,
-          borderSkipped: false,
-          yAxisID: 'y'
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { display: false }, // Using custom HTML legend above it
-        tooltip: {
-          callbacks: {
-            label: ctx => {
-              const sign = ctx.raw >= 0 ? '+' : '';
-              return ` ${ctx.dataset.label}: ${sign}₹${Math.abs(ctx.raw).toLocaleString('en-IN')} Cr`;
-            }
-          }
-        }
-      },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: tickCol, maxTicksLimit: 14 } },
-        y: {
-          grid: { color: gridCol, drawBorder: false },
-          ticks: { color: tickCol, callback: v => (v >= 0 ? '+' : '') + (v/1000).toFixed(0) + 'k' },
-          title: { display: true, text: '₹ Crore', color: tickCol, font: { size: 10 } }
-        }
-      }
-    }
-  });
+function renderHistoryChart() {
+  const host = document.getElementById('flowChronicle'), wrap = document.getElementById('cumWrap');
+  if (!host || !wrap || !dailyData.length) return;
+  const daily = _historyChartMode === 'daily', cum = _cumulativeView;
+  const dated = daily && !cum && !!(document.getElementById('drFrom')?.value || document.getElementById('drTo')?.value);
+  host.hidden = cum; wrap.hidden = !cum;
+  document.getElementById('fcDecode').hidden = cum;
+  document.querySelector('.fc-key').hidden = cum; // there, colour names the series, not the direction
+  const rng = document.getElementById('fcRange');
+  rng.hidden = !(daily || cum);
+  rng.querySelectorAll('button').forEach(b => { const on = !dated && +b.dataset.n === _flowRange; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); b.disabled = +b.dataset.n >= dailyData.length; });
+
+  const sumEl = document.getElementById('fcSummary');
+  if (chartHistory) { chartHistory.destroy(); chartHistory = null; }
+  if (cum) {
+    sumEl.textContent = 'Running total of net flows from the start of the range, with NIFTY 50 on the right axis.';
+    if (typeof Chart === 'undefined') return;
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light', ink = isLight ? '0,15,8' : '240,237,229';
+    return renderCumulativeChart(document.getElementById('chHistory').getContext('2d'), isLight, `rgba(${ink},.05)`, `rgba(${ink},.5)`, `rgba(${ink},.8)`);
+  }
+  const rows = chronicleRows(), lit = rows.filter(r => !r.dim);
+  const sum = k => fmt(Math.round(lit.reduce((a, r) => a + r[k], 0))), up = lit.filter(r => r.fn > 0).length;
+  const n = { daily: 'sessions', weekly: 'weeks', monthly: 'months', annual: 'years' }[_historyChartMode];
+  sumEl.innerHTML = `<b>${lit.length}</b> ${n}${lit.length < rows.length ? ' matching the filter' : ''}: FII <b>${sum('fn')}</b>, DII <b>${sum('dn')}</b>. FIIs were net buyers in <b>${up}</b>.`;
+  host.setAttribute('aria-label', `FII, DII and combined net flow, ${rows.length} ${n}. Use the left and right arrow keys to read each one.`);
+  MCChronicle.render(host, { mode: _historyChartMode, rows, fmt, onSelect: (i, announce) => renderDecode(rows, i, announce) });
 }
 
 function toggleTheme() {
