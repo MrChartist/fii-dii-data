@@ -161,16 +161,7 @@ let dailyData = []; // Populated dynamically on startup
 let weeklyData = [];
 let monthlyData = [];
 
-/* Stored reference figures. Only the current year is recomputed from the daily archive. */
-let yearlyData = [
-  { y:"2026*", fn:-112414, dn:186649 }, { y:"2025",  fn:-306419, dn:788184 },
-  { y:"2024",  fn:-304217, dn:527438 }, { y:"2023",  fn:-16325,  dn:181482 },
-  { y:"2022",  fn:-278429, dn:275726 }, { y:"2021",  fn:-91626,  dn:94846  },
-  { y:"2020",  fn:+170262, dn:-47000 }, { y:"2019",  fn:+101122, dn:-18358 },
-  { y:"2018",  fn:-33014,  dn:109590 }, { y:"2017",  fn:+51252,  dn:56242  },
-  { y:"2016",  fn:-14172,  dn:55703  }, { y:"2015",  fn:+17806,  dn:14296  },
-  { y:"2014",  fn:+97054,  dn:-49750 }, { y:"2013",  fn:+113135, dn:-74000 }
-];
+let yearlyData = MCChronicle.annual([]); // past years are stored in mc-chronicle.js; years the archive covers are computed
 
 /* ── DOM RENDER UTILS ── */
 function fC(v) { return v > 0 ? 'pos' : v < 0 ? 'neg' : ''; }
@@ -266,14 +257,7 @@ function recomputeRollups() {
     .slice(0, 24)
     .map(([key, m]) => ({ m: `${MN[key % 12]} ${Math.floor(key / 12)}${key === curMo ? '*' : ''}`, fn: Math.round(m.fn), dn: Math.round(m.dn), nc: niftyMonthChange(key) }));
 
-  // Annual — recompute the current (partial, '*') year from live data;
-  // completed historical years keep their static records
-  const curYear = newest.getFullYear();
-  let fnY = 0, dnY = 0;
-  rows.forEach(r => { if (r.dt.getFullYear() === curYear) { fnY += r.fn; dnY += r.dn; } });
-  const yRow = { y: `${curYear}*`, fn: Math.round(fnY), dn: Math.round(dnY) };
-  const yIdx = yearlyData.findIndex(x => String(x.y).replace('*', '') === String(curYear));
-  if (yIdx >= 0) yearlyData[yIdx] = yRow; else yearlyData.unshift(yRow);
+  yearlyData = MCChronicle.annual(rows);
 }
 
 /* NIFTY 50 closes (lazy). Used by the cumulative overlay and the monthly change column. */

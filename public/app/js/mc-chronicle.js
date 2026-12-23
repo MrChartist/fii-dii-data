@@ -32,6 +32,31 @@
     return n + ' ' + unit + 's of FII ' + w + ' in a row.';
   }
 
+  /* Calendar-year net flows in the cash market, ₹ Cr: the same exchange provisional series as the daily table.
+     NSDL's FPI totals are a different measure (they add IPOs and other primary-market buying): never mix them in here.
+     Checked 23-Dec-2026 against Trendlyne, Quantsapp and the Marketcalls daily series. 2013 is left out because those
+     sources disagree by about ₹14,000 Cr. */
+  var PAST_YEARS = [
+    { y: '2025', fn: -306419, dn: 788184 }, { y: '2024', fn: -302435, dn: 526545 }, { y: '2023', fn: -16325, dn: 181482 },
+    { y: '2022', fn: -278429, dn: 275726 }, { y: '2021', fn: -91626, dn: 94846 }, { y: '2020', fn: 65246, dn: -35663 },
+    { y: '2019', fn: 39881, dn: 42257 }, { y: '2018', fn: -73212, dn: 109662 }, { y: '2017', fn: -44109, dn: 90738 },
+    { y: '2016', fn: -10582, dn: 35363 }, { y: '2015', fn: -20374, dn: 67587 }, { y: '2014', fn: 67423, dn: -28557 }
+  ];
+  /* rows: sessions oldest → newest ({ dt, fn, dn }). Every year they cover from its start is summed; the newest is
+     marked '*' (in progress). A year they only partly cover comes from PAST_YEARS or is left out. */
+  function annual(rows) {
+    var years = {};
+    rows.forEach(function (r) { var k = r.dt.getFullYear(), t = years[k] = years[k] || { fn: 0, dn: 0 }; t.fn += r.fn; t.dn += r.dn; });
+    if (rows.length) {
+      var o = rows[0].dt;
+      if (o.getMonth() > 0 || o.getDate() > 3) delete years[o.getFullYear()];
+    }
+    var latest = rows.length ? rows[rows.length - 1].dt.getFullYear() : null;
+    return Object.keys(years).map(function (k) { return { y: k + (+k === latest ? '*' : ''), fn: Math.round(years[k].fn), dn: Math.round(years[k].dn) }; })
+      .concat(PAST_YEARS.filter(function (p) { return !years[p.y]; }))
+      .sort(function (a, b) { return parseInt(b.y, 10) - parseInt(a.y, 10); });
+  }
+
   function niceStep(range) {
     var raw = range / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
     return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
@@ -137,6 +162,6 @@
     if (root.ResizeObserver) { host._fcRO = new ResizeObserver(draw); host._fcRO.observe(host); }
   }
 
-  var api = { render: render, signal: signal, trend: trend, axis: axisFmt };
+  var api = { render: render, signal: signal, trend: trend, axis: axisFmt, annual: annual };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MCChronicle = api;
 })(typeof window !== 'undefined' ? window : globalThis);

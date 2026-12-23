@@ -754,10 +754,10 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 
       <!-- YEARLY -->
       <div id="s-yearly" class="s-panel">
-        <div class="mc-toolbar"><p class="mc-note">Calendar-year equity flows. The current year (*) is computed from the daily archive; earlier years are stored reference figures.</p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('yearly')">Download CSV</button></div>
+        <div class="mc-toolbar"><p class="mc-note">Calendar-year net flows in the cash market, from the exchanges' provisional daily figures. The year marked * is still in progress. NSDL's FPI totals differ because they include IPOs and other primary-market buying.</p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('yearly')">Download CSV</button></div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Calendar Year</th><th>FII Equities Net</th><th>DII Equities Net</th><th>Total Institutional Flow</th><th>Domestic Multiplier</th></tr></thead>
+            <thead><tr><th>Calendar Year</th><th>FII Net</th><th>DII Net</th><th>Total Institutional Flow</th><th>Domestic Multiplier</th></tr></thead>
             <tbody id="tbYearly"></tbody>
           </table>
         </div>
@@ -1092,8 +1092,8 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 
 <!-- Libraries -->
 
-<script src="/app/js/mc-chronicle.js?v=1"></script>
-<script src="/app/js/dashboard.js?v=5"></script>
+<script src="/app/js/mc-chronicle.js?v=2"></script>
+<script src="/app/js/dashboard.js?v=6"></script>
 
 <!-- PWA Service Worker Registration, Installation & Push Notifications -->
 <script src="/app/js/pwa.js?v=4"></script>
