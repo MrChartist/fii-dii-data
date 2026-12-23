@@ -124,3 +124,36 @@ test('watchdog: repo also behind → falls through to the fetch, and backs off',
         assert.strictEqual(calls.filter(c => c === 'fetch').length, 7, '6 tries, then one per 4 ticks');
     });
 });
+
+test('F&O archive requests carry no NSE session cookies, and a dead host is given up on quickly', async () => {
+    const axios = require('axios');
+    const realGet = axios.get;
+    const rows = ['04-Dec-2026', '03-Dec-2026', '02-Dec-2026'].map(d => row(d, noFao));
+    try {
+        await inTempData({ 'history.json': rows, 'latest.json': rows[0] }, async () => {
+            const csv = fs.readFileSync(path.join(__dirname, 'fixtures', 'fao_participant_oi.csv'), 'utf8');
+            const seen = [];
+            axios.get = async (url, opts = {}) => {
+                if (!/nsearchives/.test(url)) return { headers: { 'set-cookie': ['ak_bmsc=x; path=/'] }, data: '<html>' };
+                seen.push(Object.keys(opts.headers || {}).map(k => k.toLowerCase()));
+                return { data: csv };
+            };
+            const feed = require('../scripts/feed/fetch_data');
+            assert.strictEqual((await feed.backfillMissingFao()).length, 3);
+            assert.ok(seen.length === 3 && seen.every(h => !h.includes('cookie')));
+        });
+        await inTempData({ 'history.json': rows, 'latest.json': rows[0] }, async () => {
+            let calls = 0;
+            axios.get = async () => { calls++; throw new Error('timeout'); };
+            const feed = require('../scripts/feed/fetch_data');
+            assert.deepStrictEqual(await feed.backfillMissingFao(), []);
+            assert.ok(calls <= 2, `${calls} requests to a dead host`);
+        });
+    } finally { axios.get = realGet; }
+});
+
+test('the pre-commit gate does not hold cash back when newer sessions lack F&O', () => {
+    const gate = fs.readFileSync(path.join(__dirname, 'data-integrity.test.js'), 'utf8');
+    assert.match(gate, /FAO_COMPLETE_THROUGH/);
+    assert.doesNotMatch(gate, /history\.slice\(3\)/);
+});

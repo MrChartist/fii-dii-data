@@ -13,7 +13,7 @@
  *   latest-sync   data/latest.json is the newest row of data/history.json
  *   order         history is newest-first with unique, valid DD-Mon-YYYY dates
  *   arithmetic    net = buy − sell for every row that has gross legs
- *   fao-lag       F&O participant OI is present for sessions older than one day
+ *   fao-lag       F&O participant OI is present for sessions older than one day (FAIL past 5 sessions)
  *   gaps          weekday sessions missing in the last 30 days (holidays excluded)
  *   nsdl          NSDL sector file is no more than ~3 weeks old (fortnightly source)
  *   calendar      NSE's official holiday list covers this year (else a holiday reads as "behind")
@@ -81,7 +81,7 @@ function run({ now = new Date(), history, latest, holidays, sectors, calendar } 
     const recent = history.slice(0, 10);
     const noFao = recent.filter((r, i) => i > 0 && !hasFao(r)).map(r => r.date);
     const lastFao = (history.find(hasFao) || {}).date;
-    if (noFao.length) add('WARN', 'fao-lag', `F&O missing for ${noFao.join(', ')} (last F&O ${lastFao}): run backfillMissingFao`);
+    if (noFao.length) add(noFao.length > 5 ? 'FAIL' : 'WARN', 'fao-lag', `F&O missing for ${noFao.join(', ')} (last F&O ${lastFao}): run backfillMissingFao`);
     else add('OK', 'fao-lag', `F&O through ${lastFao}${hasFao(history[0]) ? '' : ` (${history[0].date} pending, published later than cash)`}`);
 
     // ── gaps ──

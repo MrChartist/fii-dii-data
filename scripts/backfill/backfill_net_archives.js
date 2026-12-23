@@ -38,8 +38,15 @@ const feed = require('../feed/fetch_data');
     // Weekdays the primary archive omits inside its own range are exchange holidays
     const times = [...primary.keys()].map(d => +D.parse(d));
     const lo = new Date(Math.min(...times)), hi = new Date(Math.max(...times));
-    const holidays = D.weekdaysBetween(new Date(+lo - D.DAY), hi).map(D.format).filter(d => !primary.has(d));
-    writeJSON('market_holidays.json', { note: 'Weekdays with no session, derived from archives (absent from StockeZee within its range). Used only to silence gap reports.', range: [D.format(lo), D.format(hi)], dates: holidays });
+    // (unless we hold a session for that day, then the archive just missed it). Dates outside its range and NSE's
+    // official list are kept: overwriting them would turn holidays into "missing sessions".
+    const have = new Set(plan.rows.map(r => r.date));
+    const prev = readJSON('market_holidays.json', {});
+    const holidays = [...new Set([
+        ...(prev.dates || []).filter(d => D.parse(d) < lo || D.parse(d) > hi),
+        ...D.weekdaysBetween(new Date(+lo - D.DAY), hi).map(D.format).filter(d => !primary.has(d) && !have.has(d))
+    ])].sort(D.compare);
+    writeJSON('market_holidays.json', { ...prev, note: 'Weekdays with no session, derived from archives (absent from StockeZee within its range). Used only to silence gap reports.', range: [D.format(lo), D.format(hi)], dates: holidays });
     console.log(`holidays derived: ${holidays.length}`);
 
     const filled = await feed.backfillMissingFao(400);

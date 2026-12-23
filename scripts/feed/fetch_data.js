@@ -157,14 +157,19 @@ async function fetchFaoOi(dateStr) {
 
     for (const url of urls) {
         try {
+            // Never send the www.nseindia.com cookies here: this host needs none, and with them it
+            // holds the connection open until we time out (F&O was lost from 03 to 22-Dec-2026).
             const response = await withRetry(
-                () => axios.get(url, { headers: { ...HEADERS, Cookie: nseCookies }, timeout: CONFIG.TIMEOUTS.fao }),
+                () => axios.get(url, { headers: HEADERS, timeout: CONFIG.TIMEOUTS.fao }),
                 `F&O CSV (${url})`
             );
             // Only accept a body that actually parses — an HTML error page
             // served with 200 must not end the search
             if (typeof response.data === 'string' && parseFao(response.data).FII) return response.data;
-        } catch { /* Try next */ }
+        } catch (err) {
+            // No HTTP answer at all: the host is unreachable, so the _b file on it is too
+            if (!err.response) throw err;
+        }
     }
     return null;
 }
@@ -305,7 +310,8 @@ async function backfillMissingFao(maxAttempts = 25) {
         // gone) — stop instead of grinding through every remaining date
         if (misses >= 4) break;
         let csv = null;
-        try { csv = await fetchFaoOi(row.date); } catch { /* not published yet */ }
+        try { csv = await fetchFaoOi(row.date); }
+        catch (e) { console.warn(`  ⚠️ F&O host unreachable (${e.message}); will retry on the next run.`); break; }
         if (!csv) { misses++; continue; }
         misses = 0;
         const fao = parseFao(csv);
@@ -530,7 +536,8 @@ async function fetchAndProcessData(deps = {}) {
             console.log(`⚡ Data for ${targetDate} has cash but missing F&O. Re-fetching F&O...`);
         }
 
-        const rawFaoCsv = await fetchFaoOi(targetDate);
+        // An unreachable F&O host must not cost us the cash figures
+        const rawFaoCsv = await fetchFaoOi(targetDate).catch(() => null);
         const data = await transformData(rawCash, rawFaoCsv);
 
         if (!validateData(data)) throw new Error(`Validation failed for ${data.date}`);
@@ -568,4 +575,4 @@ if (require.main === module) {
     fetchAndProcessData().catch(() => process.exit(1));
 }
 
-module.exports = { emptyRow, recoverFromMirrors, validateData, fetchAndProcessData, getLatestData, getHistoryData, getSectorData, getFetchLogs, backfillMissingFao, rowHasFao, parseFao, applyFao };
+module.exports = { fetchFaoOi, emptyRow, recoverFromMirrors, validateData, fetchAndProcessData, getLatestData, getHistoryData, getSectorData, getFetchLogs, backfillMissingFao, rowHasFao, parseFao, applyFao };

@@ -6,7 +6,7 @@ NSE and its fallbacks → `data/history.json` + `latest.json`. Run by `.github/w
 1. **NSE** `fiidiiTradeReact`: authoritative, latest session only, and it **times out from cloud IPs** (GitHub runners and our live server alike).
 2. **Mirrors** (`sources/groww.js` gross buy/sell/net ~10 sessions, cross-checked with `sources/moneycontrol.js` net ~30): accepted only if net = buy − sell, all legs > 0 and Moneycontrol agrees (±0.02 Cr). Rows tagged `mirror-groww`. Runs when NSE fails, and when the last 14 days have weekday gaps.
 3. **Archives, net only** (`sources/stockezee.js` primary ~1 year, `sources/niftytrader.js` + Moneycontrol as cross-checks) via `net_backfill.js` / `scripts/backfill/backfill_net_archives.js`: rows tagged `archive-net`, `_partial: true`, gross legs `null`. Estimated rows are replaced, holidays derived into `data/market_holidays.json`.
-4. **F&O participant OI** from `nsearchives.nseindia.com` (works from CI, no cookies, published later than cash): `backfillMissingFao()`.
+4. **F&O participant OI** from `nsearchives.nseindia.com` (works from CI, published later than cash): `backfillMissingFao()`. **Never send `www.nseindia.com` cookies there:** the host then hangs until the timeout. That stopped the feed from 8 to 23 Dec 2026.
 
 ## Habits that pay off
 - Parse by cell content or JSON keys, not CSS classes (they are build hashes). A parser that can't match returns empty and the chain moves on. Keep a fixture in `test/fixtures/` for each source.
@@ -17,6 +17,8 @@ NSE and its fallbacks → `data/history.json` + `latest.json`. Run by `.github/w
 - `npm run consistency` (`scripts/checks/consistency.js`) is the health check: freshness vs the publish calendar, latest.json = newest history row, net = buy − sell, F&O lag, gaps, NSDL age. The data workflow runs it with `--strict` after committing, so a missed session turns the run red.
 - Every exit path of `fetchAndProcessData` must run `backfillMissingFao()`: the mirror path once skipped it and F&O sat stale for a week.
 - GitHub drops scheduled runs at busy times; keep several off-the-hour cron slots plus a next-morning sweep (workflow and `server/jobs/scheduler.js`).
+
+- F&O lag must never block a cash commit. The mirrors keep only ~10 sessions, so a blocked commit loses gross figures for good. The data gate checks F&O up to a pinned date; newer gaps are reported by `consistency` (`fao-lag`).
 
 ## Self-healing (why a published session cannot stay missing)
 Layered so any single failure is covered by another; `test/self-heal.test.js` pins each layer.

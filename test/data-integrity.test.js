@@ -48,10 +48,14 @@ test('cash figures are finite and net = buy − sell', () => {
     }
 });
 
-test('F&O is present for every session except the newest few', () => {
+// F&O comes from a different host than cash and can be down on its own. This file gates the data
+// commit, so newer sessions without F&O must never fail it: that once blocked every cash update from
+// 08 to 23-Dec-2026. The lag is reported by scripts/checks/consistency.js (after the commit) instead.
+const FAO_COMPLETE_THROUGH = '02-Dec-2026';
+
+test('F&O already in the archive is intact', () => {
     const hasFao = r => (r.fii_idx_fut_long || 0) !== 0 || (r.fii_idx_fut_short || 0) !== 0;
-    // NSE publishes participant OI later than cash, so the newest rows may lag.
-    const missing = history.slice(3).filter(r => !hasFao(r)).map(r => r.date);
+    const missing = history.filter(r => ts(r.date) <= ts(FAO_COMPLETE_THROUGH) && !hasFao(r)).map(r => r.date);
     assert.deepStrictEqual(missing, [], `sessions without F&O: ${missing.join(', ')}`);
     for (const r of history.filter(hasFao)) {
         assert.strictEqual(r.fii_idx_fut_net, r.fii_idx_fut_long - r.fii_idx_fut_short, `${r.date} futures net mismatch`);
