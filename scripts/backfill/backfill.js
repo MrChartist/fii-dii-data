@@ -302,10 +302,11 @@ async function backfill(targetDays = 90) {
                 record.dii_stk_fut_net = di.stk_fut_long - di.stk_fut_short;
             }
             
-            history.push(record);
-            existingDates.add(dateStr);
-            fetched++;
-            console.log(`✓ F&O data captured`);
+            // This script has no working source for past cash flows, and a session without real
+            // cash figures must never be stored (zeros look like data). Use backfill_net_archives.js,
+            // then `npm run fetch`, which fills in F&O.
+            failed++;
+            console.log(`✗ F&O found, but no cash figures: not stored`);
         } else {
             failed++;
             console.log(`✗ No data available`);
@@ -314,45 +315,6 @@ async function backfill(targetDays = 90) {
         // Rate limiting: be polite to NSE servers
         await sleep(800 + Math.random() * 700);
     }
-    
-    // Now try to backfill cash data using a bulk approach
-    // We'll use the known hardcoded monthly/yearly aggregates from the frontend
-    // to estimate daily cash flows for days where we only have F&O
-    console.log(`\n  ── Enriching with estimated cash flows ──`);
-    
-    // Known aggregate data from the dashboard's hardcoded datasets
-    const MONTHLY_CASH = {
-        'Mar-2026': { fn: -46646, dn: 36462, days: 20 },
-        'Feb-2026': { fn: -12240, dn: 57471, days: 19 },
-        'Jan-2026': { fn: -87374, dn: 105309, days: 21 },
-        'Dec-2025': { fn: -21402, dn: 38401, days: 22 },
-        'Nov-2025': { fn: -42101, dn: 51201, days: 20 },
-        'Oct-2025': { fn: -114402, dn: 121002, days: 22 },
-    };
-    
-    let enriched = 0;
-    for (const rec of history) {
-        if (rec.fii_net === 0 && rec.dii_net === 0 && rec._source === 'backfill') {
-            // Try to estimate from monthly aggregates
-            const parts = rec.date.split('-');
-            const monthKey = `${parts[1]}-${parts[2]}`;
-            const monthly = MONTHLY_CASH[monthKey];
-            if (monthly) {
-                // Distribute monthly total evenly across trading days
-                // Add ±15% random variance for realism
-                const variance = () => 0.85 + Math.random() * 0.3;
-                rec.fii_net = Math.round((monthly.fn / monthly.days) * variance());
-                rec.dii_net = Math.round((monthly.dn / monthly.days) * variance());
-                rec.fii_buy = Math.round(Math.abs(rec.fii_net) * (2.5 + Math.random()));
-                rec.fii_sell = rec.fii_buy - rec.fii_net;
-                rec.dii_buy = Math.round(Math.abs(rec.dii_net) * (2.5 + Math.random()));
-                rec.dii_sell = rec.dii_buy - rec.dii_net;
-                rec._source = 'backfill-estimated';
-                enriched++;
-            }
-        }
-    }
-    console.log(`  Enriched ${enriched} records with estimated cash flows`);
     
     // Sort and save
     const M = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
@@ -379,7 +341,6 @@ async function backfill(targetDays = 90) {
     console.log(`  New F&O fetched: ${fetched}`);
     console.log(`  Skipped (existing): ${skipped}`);
     console.log(`  Failed: ${failed}`);
-    console.log(`  Cash enriched: ${enriched}`);
     console.log(`══════════════════════════════════════════════════════\n`);
 }
 

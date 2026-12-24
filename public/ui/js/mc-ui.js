@@ -15,8 +15,9 @@
   /* Shows what a tap switches to: sun in dark, moon in light (mc.css .mc-th) */
   var THEME_ICON = '<span class="mc-th mc-th--sun">' + ICON.sun + '</span><span class="mc-th mc-th--moon">' + ICON.moon + '</span>';
   var TABS = [['t-hero', 'FII/DII', ICON.flows, "switchMainTab('t-hero')"], ['t-fno', 'F&amp;O', ICON.fno, "switchMainTab('t-fno')"], ['t-matrix', 'Analytics', ICON.analytics, "switchMainTab('t-matrix')"], ['t-sector', 'Sectors', ICON.sectors, "switchMainTab('t-sector'); renderSectors(); renderSectorChart();"]];
-  var tabHtml = TABS.map(function (t) { return '<div class="tab' + (t[0] === 't-hero' ? ' active' : '') + '" data-tab="' + t[0] + '" onclick="' + t[3] + '">' + t[2] + ' <span class="tab-txt">' + t[1] + '</span></div>'; }).join('\n    ') +
-    '\n    <a class="tab" data-tab="deals" href="/deals.html">' + ICON.deals + ' <span class="tab-txt">Deals</span></a>';
+  var HUES = ['blue', 'pink', 'violet', 'gold'];   // nav icon colours, in TABS order (tokens in mc.css)
+  var tabHtml = TABS.map(function (t, i) { return '<div class="tab' + (t[0] === 't-hero' ? ' active' : '') + '" style="--hue:var(--hue-' + HUES[i] + ')" data-tab="' + t[0] + '" onclick="' + t[3] + '">' + t[2] + ' <span class="tab-txt">' + t[1] + '</span></div>'; }).join('\n    ') +
+    '\n    <a class="tab" style="--hue:var(--hue-teal)" data-tab="deals" href="/deals.html">' + ICON.deals + ' <span class="tab-txt">Deals</span></a>';
   var NAV = `  <!-- TOP BAR (phones) -->
   <div class="os-topbar" role="banner">
     <a href="/" class="os-topbar-brand mc-topbar-brand" aria-label="Mr. Chartist — ${MCBrand.product.name} home">${MCBrand.lockup({size:'topbar'})}</a>
@@ -29,7 +30,6 @@
     <a href="/" class="nav-brand" title="Mr. Chartist — FII &amp; DII Data" aria-label="Mr. Chartist — ${MCBrand.product.name} home">${MCBrand.lockup({size:'nav'})}</a>
     <div class="nav-divider"></div>
     ${tabHtml}
-    <div class="nav-divider"></div>
     <div class="nav-actions">
       <button onclick="toggleTheme()" class="nav-icon-btn" title="Toggle theme" aria-label="Toggle light or dark theme">${THEME_ICON}</button>
       <div class="os-menu" id="navMore">
@@ -266,12 +266,12 @@
   var toastT = null;
   window.mcToast = function (msg) {
     var t = $('.mc-toast'); if (!t) { t = doc.createElement('div'); t.className = 'mc-toast'; t.setAttribute('role', 'status'); doc.body.appendChild(t); }
-    t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 2200);
+    t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, Math.max(2200, String(msg).length * 65));
   };
   function syncThemeColor() {
     var light = doc.documentElement.getAttribute('data-theme') === 'light';
     var m = $('meta[name="theme-color"]'); if (!m) { m = doc.createElement('meta'); m.name = 'theme-color'; doc.head.appendChild(m); }
-    m.setAttribute('content', light ? '#F6F5F2' : '#000000');
+    m.setAttribute('content', light ? '#EEF2F9' : '#080D1A');
   }
   syncThemeColor();
   new MutationObserver(syncThemeColor).observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

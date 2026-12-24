@@ -191,7 +191,7 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 <link rel="alternate" type="text/markdown" href="/index.md" title="Markdown version">
 <link rel="help" type="text/plain" href="/llms.txt" title="llms.txt">
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#080D1A">
 <!-- Mobile Web App tags -->
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -223,8 +223,8 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 <!-- Last Updated (for search engines) -->
 <meta name="revised" content="2026-10-24">
 <meta name="date" content="2026-10-24">
-<link rel="stylesheet" href="/ui/css/mc.css?v=18">
-<link rel="stylesheet" href="/app/css/mc-dashboard.css?v=13">
+<link rel="stylesheet" href="/ui/css/mc.css?v=19">
+<link rel="stylesheet" href="/app/css/mc-dashboard.css?v=14">
 <!-- Self-hosted (works offline via SW, no CDN dependency); CDN as fallback -->
 <script src="/app/js/mc-freshness.js?v=7"></script>
 <script src="/vendor/chart-3.9.1.min.js"></script>
@@ -235,7 +235,7 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 <div class="sticky-kpi" id="stickyKpi"></div>
 <!-- Noscript Fallback for SEO crawlers -->
 <noscript>
-  <div style="padding:40px; text-align:center; font-family:sans-serif; background:#000; color:#F5F4F1; min-height:100vh;">
+  <div style="padding:40px; text-align:center; font-family:sans-serif; background:#080D1A; color:#F5F7FB; min-height:100vh;">
     <h2>FII &amp; DII Data India — Institutional Money Flow Tracker</h2>
     <p>This dashboard requires JavaScript to display live institutional flow data, interactive charts, heatmaps, and sector analytics.</p>
     <p>Please enable JavaScript in your browser to use the full dashboard experience.</p>
@@ -268,7 +268,7 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
         </button>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px; position:relative;">
-        <button onclick="exportDOM(document.body, 'FIIDII_Full_Dashboard')" class="btn-primary" style="background:var(--t1); color:var(--bg); border:none; padding:8px 16px; border-radius:12px; font-weight:700; font-size:12px; cursor:pointer; transition:0.2s; display:flex; align-items:center; gap:6px;">
+        <button onclick="exportDOM(document.body, 'FIIDII_Full_Dashboard')" class="btn-primary" style=" border:none; padding:8px 16px; border-radius:12px; font-weight:700; font-size:12px; cursor:pointer; transition:0.2s; display:flex; align-items:center; gap:6px;">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><circle cx="12" cy="13" r="4"></circle></svg> Snapshot
         </button>
         <button onclick="toggleShareMenu()" class="hdr-btn" id="btnShare" style="background:var(--primary); color:#fff; border:none; font-weight:700;">
@@ -437,7 +437,7 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
           </div>
           <div class="tape-cell">
             <div class="terminal-label"><span class="gloss" data-tip="Domestic Institutional Investors — Indian mutual funds, insurers and banks. Often absorb FII selling, fueled by monthly SIP inflows.">DII</span> Net</div>
-            <div class="terminal-value terminal-value-sm t-green" id="lDii">--</div>
+            <div class="terminal-value t-green" id="lDii">--</div>
             <div class="mc-ctx" id="lDiiCtx"></div>
           </div>
           <div class="tape-cell tape-net">
@@ -594,14 +594,14 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
         <!-- 45-session bar matrix -->
         <div class="iso-matrix-wrap">
           <div class="iso-section">
-            <div class="iso-section-label">FII / FPI FLOWS</div>
+            <div class="iso-section-label is-fii">FII / FPI FLOWS</div>
             <div class="iso-scene">
               <div class="iso-grid" id="fii-iso-grid"></div>
               <div class="mc-axis" aria-hidden="true"><span>45 sessions ago</span><span>Latest</span></div>
             </div>
           </div>
           <div class="iso-section">
-            <div class="iso-section-label">DII FLOWS</div>
+            <div class="iso-section-label is-dii">DII FLOWS</div>
             <div class="iso-scene">
               <div class="iso-grid" id="dii-iso-grid"></div>
               <div class="mc-axis" aria-hidden="true"><span>45 sessions ago</span><span>Latest</span></div>
@@ -732,10 +732,10 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 
       <!-- WEEKLY -->
       <div id="s-weekly" class="s-panel">
-        <div class="mc-toolbar"><p class="mc-note">Last 26 weeks, computed from the daily archive. A week marked * is still in progress.</p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('weekly')">Download CSV</button></div>
+        <div class="mc-toolbar"><p class="mc-note">Last 26 weeks, computed from the daily archive. A week marked * is still in progress.<span class="u-phone"> Figures in ₹ Cr.</span></p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('weekly')">Download CSV</button></div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Week Ending</th><th>FII Net</th><th>DII Net</th><th>Combined Liquidity</th><th>What It Means</th></tr></thead>
+            <thead><tr><th>Week Ending</th><th>FII Net</th><th>DII Net</th><th>Combined</th><th>What It Means</th></tr></thead>
             <tbody id="tbWeekly"></tbody>
           </table>
         </div>
@@ -743,10 +743,10 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 
       <!-- MONTHLY -->
       <div id="s-monthly" class="s-panel">
-        <div class="mc-toolbar"><p class="mc-note">Every full month in the daily archive (up to 24). A month marked * is still in progress.</p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('monthly')">Download CSV</button></div>
+        <div class="mc-toolbar"><p class="mc-note">Every full month in the daily archive (up to 24). A month marked * is still in progress.<span class="u-phone"> Figures in ₹ Cr.</span></p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('monthly')">Download CSV</button></div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Month & Year</th><th>FII Net</th><th>DII Net</th><th>Combined Net</th><th>NIFTY 50 Change</th></tr></thead>
+            <thead><tr><th>Month</th><th>FII Net</th><th>DII Net</th><th>Combined</th><th>NIFTY 50</th></tr></thead>
             <tbody id="tbMonthly"></tbody>
           </table>
         </div>
@@ -754,10 +754,10 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 
       <!-- YEARLY -->
       <div id="s-yearly" class="s-panel">
-        <div class="mc-toolbar"><p class="mc-note">Calendar-year net flows in the cash market, from the exchanges' provisional daily figures. The year marked * is still in progress. NSDL's FPI totals differ because they include IPOs and other primary-market buying.</p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('yearly')">Download CSV</button></div>
+        <div class="mc-toolbar"><p class="mc-note">Calendar-year net flows in the cash market, from the exchanges' provisional daily figures. The year marked * is still in progress.<span class="u-phone"> Figures in ₹ Cr.</span> NSDL's FPI totals differ because they include IPOs and other primary-market buying.</p><button type="button" class="mc-btn sm tinted" onclick="exportRollupCSV('yearly')">Download CSV</button></div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Calendar Year</th><th>FII Net</th><th>DII Net</th><th>Total Institutional Flow</th><th>Domestic Multiplier</th></tr></thead>
+            <thead><tr><th>Year</th><th>FII Net</th><th>DII Net</th><th>Combined</th><th>DII ÷ FII</th></tr></thead>
             <tbody id="tbYearly"></tbody>
           </table>
         </div>
@@ -821,20 +821,19 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
           <div>
             <div style="font-size:13px; font-weight:700; color:var(--t1); letter-spacing:-0.2px;">Sector Allocation Visual</div>
-            <div style="font-size:11px; color:var(--t4); margin-top:2px;">Top 15 sectors · Click a bar for detail</div>
+            <div style="font-size:11px; color:var(--t4); margin-top:2px;">Top 15 sectors · select one for its history</div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <!-- Metric selector -->
-            <div class="sub-tabs" style="margin-bottom:0;">
+            <div class="sub-tabs" id="sec-chart-metrics" style="margin-bottom:0;">
               <div class="s-tab active" id="sc-m-aum"  onclick="switchSectorMetric('aum')">AUM %</div>
               <div class="s-tab"        id="sc-m-fort" onclick="switchSectorMetric('fort')">Fortnight Δ</div>
               <div class="s-tab"        id="sc-m-1y"   onclick="switchSectorMetric('1y')">12-Month</div>
             </div>
             <!-- Chart type toggle -->
             <div style="display:flex; gap:4px;">
-              <button class="filter-btn active" id="sc-t-bar"  onclick="switchSectorChartType('bar')">▊ Bar</button>
-              <button class="filter-btn"        id="sc-t-line" onclick="switchSectorChartType('line')">〜 Line</button>
-              <button class="filter-btn"        id="sc-t-scatter" onclick="switchSectorChartType('scatter')">⁙ Scatter Math</button>
+              <button class="filter-btn active" id="sc-t-bar"  onclick="switchSectorChartType('bar')">Bars</button>
+              <button class="filter-btn"        id="sc-t-scatter" onclick="switchSectorChartType('scatter')">Size vs flow</button>
             </div>
           </div>
         </div>
@@ -845,7 +844,7 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
         </div>
 
         <!-- Explainer strip -->
-        <div id="sec-chart-explainer" style="margin-top:14px; padding:10px 14px; background:var(--l3); border:1px solid var(--sep2); border-radius:8px; font-size:12px; color:var(--t3); line-height:1.7;"></div>
+        <div id="sec-chart-explainer" style="margin-top:14px; padding:10px 14px; background:var(--l1); border:1px solid var(--sep2); border-radius:8px; font-size:13px; color:var(--t2); line-height:1.6;"></div>
       </div>
 
       <!-- Legend -->
@@ -1092,17 +1091,17 @@ try { var _t = localStorage.getItem('theme'); if (_t === 'light' || _t === 'dark
 
 <!-- Libraries -->
 
-<script src="/app/js/mc-chronicle.js?v=2"></script>
-<script src="/app/js/dashboard.js?v=7"></script>
+<script src="/app/js/mc-chronicle.js?v=3"></script>
+<script src="/app/js/dashboard.js?v=8"></script>
 
 <!-- PWA Service Worker Registration, Installation & Push Notifications -->
-<script src="/app/js/pwa.js?v=4"></script>
+<script src="/app/js/pwa.js?v=5"></script>
 <script src="/ui/js/mc-brand.js?v=6" defer></script>
-<script src="/ui/js/mc-footer.js?v=2" defer></script>
+<script src="/ui/js/mc-footer.js?v=3" defer></script>
 <script src="/app/js/mc-webmcp.js?v=1" defer></script>
-<script src="/ui/js/mc-ui.js?v=14" defer></script>
+<script src="/ui/js/mc-ui.js?v=15" defer></script>
 <script src="/ui/js/mc-motion.js?v=8" defer></script>
-<script src="/ui/js/mc-charts.js?v=8" defer></script>
+<script src="/ui/js/mc-charts.js?v=9" defer></script>
 <script src="/ui/js/mc-ranges.js?v=7" defer></script>
 </body>
 </html>

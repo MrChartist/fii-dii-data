@@ -8,7 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const PUB = path.join(__dirname, '..', 'public');
-const pages = fs.readdirSync(PUB).filter(f => f.endsWith('.html'));
+const pages = fs.readdirSync(PUB).filter(f => f.endsWith('.html') && f !== '404.html'); // the 404 page is noindex by design
 const errors = [], warns = [];
 const E = (p, m) => errors.push(`${p}: ${m}`), W = (p, m) => warns.push(`${p}: ${m}`);
 const decode = (t) => t && t.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");

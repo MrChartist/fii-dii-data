@@ -5,4 +5,4 @@
 - `js/mc-freshness.js` — trading-calendar + staleness (`MCFresh`), also `require`d by tests.
 - `js/mc-deals.js` — bulk/block deals page. `js/mc-webmcp.js` — WebMCP tools for browser agents.
 - `css/mc-dashboard.css` — dashboard sections. `css/deals.css` — deals table.
-Pages: `../index.html` (markup only), `deals`, `about`, `contact`, `privacy`, `terms`.
+Pages: `../index.html` (markup only), `deals`, `about`, `contact`, `privacy`, `terms`, `404` (sent by `server/app.js` for unknown addresses).

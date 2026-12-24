@@ -69,7 +69,7 @@
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
   function colours() {
     var cs = getComputedStyle(document.documentElement), v = function (n) { return cs.getPropertyValue(n).trim(); };
-    return { up: v('--os-bull'), down: v('--os-bear'), text: v('--t1'), mute: v('--t3'), faint: v('--t4'), line: v('--os-hairline'), zero: v('--os-hairline-strong') };
+    return { up: v('--os-bull'), down: v('--os-bear'), text: v('--t1'), fii: v('--fii'), dii: v('--dii'), mute: v('--t3'), faint: v('--t4'), line: v('--os-hairline'), zero: v('--os-hairline-strong') };
   }
 
   function lanes(rows, W, c) {
@@ -81,7 +81,7 @@
     var out = [], name = ['FII / FPI', 'DII', 'Combined'], get = [function (r) { return r.fn; }, function (r) { return r.dn; }, function (r) { return r.fn + r.dn; }];
     for (var k = 0; k < 3; k++) {
       var y0 = top + k * (laneH + gapH), Y = function (v) { return y0 + (ext[1] - v) / span * laneH; };
-      out.push('<text x="0" y="' + (y0 - 8) + '" fill="' + c.text + '" font-size="12" font-weight="700">' + name[k] + '</text>');
+      out.push('<text x="0" y="' + (y0 - 8) + '" fill="' + [c.fii, c.dii, c.text][k] + '" font-size="12" font-weight="700">' + name[k] + '</text>');
       for (var t = Math.ceil(ext[0] / step) * step; t <= ext[1]; t += step) {
         t = Math.round(t);
         out.push('<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(t) + '" y2="' + Y(t) + '" stroke="' + (t ? c.line : c.zero) + '"/>');
@@ -89,7 +89,7 @@
       }
       rows.forEach(function (r, i) {
         var v = get[k](r), h = Math.max(v ? 1 : 0, Math.abs(v) / span * laneH), x = L + sx * i + (sx - bw) / 2;
-        out.push('<rect data-i="' + i + '" x="' + x.toFixed(1) + '" y="' + (v >= 0 ? Y(0) - h : Y(0)).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + Math.min(3, bw / 3, h / 2).toFixed(1) + '" fill="' + (v >= 0 ? c.up : c.down) + '" opacity="' + (r.dim ? .16 : .9) + '"/>');
+        out.push('<rect data-i="' + i + '" x="' + x.toFixed(1) + '" y="' + (v >= 0 ? Y(0) - h : Y(0)).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="' + Math.min(3, bw / 3, h / 2).toFixed(1) + '" fill="' + (v >= 0 ? c.up : c.down) + '" opacity="' + (r.dim ? .2 : 1) + '"/>');
       });
     }
     var bottom = H - axisH;

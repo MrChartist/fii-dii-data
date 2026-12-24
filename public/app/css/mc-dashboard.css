@@ -5,7 +5,7 @@
    ========================================================================== */
 
 /* ── Market mood strip ─────────────────────────────────────────────────── */
-.os-mood { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 var(--gap-card); padding: 10px 14px; border-radius: var(--r-compact); background: var(--glass-fill); border: 1px solid var(--glass-border); box-shadow: var(--card-highlight); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.os-mood { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 var(--gap-card); padding: 10px 14px; border-radius: var(--r-compact); background: var(--glass-fill); border: 1px solid var(--glass-border); box-shadow: var(--card-highlight); }
 .os-mood::before { content: ''; width: 3px; align-self: stretch; border-radius: 2px; background: var(--t4); margin: -2px 0; }
 .os-mood.os-bull::before { background: var(--os-bull); }
 .os-mood.os-bear::before { background: var(--os-bear); }
@@ -16,7 +16,7 @@
 .terminal-shell { display: flex; flex-direction: column; gap: var(--gap-card); }
 .terminal-command-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap-card); align-items: stretch; counter-reset: panel; }
 .terminal-command-grid > .terminal-panel { counter-increment: panel; }
-.terminal-panel-head .terminal-label::before { content: counter(panel, decimal-leading-zero); display: inline-flex; align-items: center; justify-content: center; height: 20px; min-width: 30px; padding: 0 7px; margin-right: 8px; border-radius: 999px; border: 1px solid var(--os-hairline-strong); background: var(--os-fill); font: 600 10.5px/1 var(--font-body); letter-spacing: .07em; color: var(--t2); vertical-align: 2px; font-variant-numeric: tabular-nums; }
+.terminal-panel-head .terminal-label::before { content: counter(panel, decimal-leading-zero); display: inline-flex; align-items: center; justify-content: center; height: 20px; min-width: 30px; padding: 0 7px; margin-right: 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--hue) 40%, var(--surface-solid)); background: color-mix(in srgb, var(--hue) 16%, var(--surface-solid)); font: 600 10.5px/1 var(--font-body); letter-spacing: .07em; color: var(--hue); vertical-align: 2px; font-variant-numeric: tabular-nums; }
 .terminal-command-grid > .terminal-panel { display: flex; flex-direction: column; min-width: 0; }
 .cmd-cash-tape { grid-column: span 8; }
 .cmd-signal-stack { grid-column: span 4; }
@@ -28,12 +28,23 @@
 }
 @media (max-width: 768px) { .terminal-command-grid { display: flex; flex-direction: column; gap: var(--gap-card); } }
 
-/* cash tape */
+/* section colours */
+.terminal-panel { --hue: var(--hue-blue); }
+.cmd-signal-stack, .cmd-heatmap-rail { --hue: var(--hue-violet); }
+.cmd-momentum-stack { --hue: var(--hue-teal); }
+.cmd-fno-snapshot { --hue: var(--hue-pink); }
+.cmd-sector-rotation { --hue: var(--hue-gold); }
+
+/* cash tape: FII is always blue and DII always gold, as in the replay strip and the cumulative chart */
 .cmd-cash-tape .terminal-panel-head { align-items: flex-start; }
 .cmd-cash-tape .terminal-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
 .cash-tape-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tape-cell { padding: 12px 14px; border-radius: var(--r-inner); background: var(--l1); border: 1px solid var(--os-hairline-soft); min-width: 0; }
 .tape-cell .terminal-label { margin-bottom: 6px; display: block !important; }
+.cash-tape-grid > .tape-cell:nth-child(1), .mc-periods > div:nth-child(odd) { background: var(--fii-bg); border-color: color-mix(in srgb, var(--fii) 32%, var(--fii-bg)); }
+.cash-tape-grid > .tape-cell:nth-child(2), .mc-periods > div:nth-child(even) { background: var(--dii-bg); border-color: color-mix(in srgb, var(--dii) 32%, var(--dii-bg)); }
+.cash-tape-grid > .tape-cell:nth-child(1) .terminal-label, .mc-periods > div:nth-child(odd) > span { color: var(--fii); }
+.cash-tape-grid > .tape-cell:nth-child(2) .terminal-label, .mc-periods > div:nth-child(even) > span { color: var(--dii); }
 .tape-net { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .tape-net .terminal-label { margin: 0; }
 .terminal-value { font: 800 clamp(28px, 2.3vw, 36px)/1.05 var(--font-numeric); letter-spacing: -.03em; color: var(--t1); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -103,8 +114,8 @@
 .iso-bar.iso-down { bottom: auto; top: 50%; border-radius: 0 0 3px 3px; transform-origin: top center; }
 .iso-bar::before, .iso-bar::after { display: none; }
 .iso-bar:hover { filter: brightness(1.15); z-index: 10; }
-.iso-bar.iso-g1 { background: color-mix(in srgb, var(--os-bull) 34%, transparent); } .iso-bar.iso-g2 { background: color-mix(in srgb, var(--os-bull) 56%, transparent); } .iso-bar.iso-g3 { background: color-mix(in srgb, var(--os-bull) 78%, transparent); } .iso-bar.iso-g4 { background: var(--os-bull); }
-.iso-bar.iso-r1 { background: color-mix(in srgb, var(--os-bear) 34%, transparent); } .iso-bar.iso-r2 { background: color-mix(in srgb, var(--os-bear) 56%, transparent); } .iso-bar.iso-r3 { background: color-mix(in srgb, var(--os-bear) 78%, transparent); } .iso-bar.iso-r4 { background: var(--os-bear); }
+.iso-bar:is(.iso-g1, .iso-g2, .iso-g3, .iso-g4) { background: var(--os-bull); }
+.iso-bar:is(.iso-r1, .iso-r2, .iso-r3, .iso-r4) { background: var(--os-bear); }
 .iso-bar.iso-flat { background: var(--os-fill-2); }
 .iso-tip { display: none; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 6px 10px; border-radius: 8px; background: var(--t1); color: var(--bg); font: 600 11px/1.3 var(--font-numeric); white-space: nowrap; z-index: 200; pointer-events: none; animation: mc-pop-in .15s var(--os-ease); }
 .iso-bar:hover .iso-tip { display: block; }
@@ -144,8 +155,8 @@
 @media (max-width: 400px) { .cash-tape-grid { grid-template-columns: 1fr; } .terminal-value, .terminal-value-sm { font-size: 24px; } }
 
 /* ── F&O tab ───────────────────────────────────────────────────────────── */
-#t-fno .card.hero-banner { background: var(--card-sheen), var(--glass-fill) !important; }
-#t-matrix .card.hero-banner { background: var(--card-sheen), var(--glass-fill) !important; }
+#t-fno .card.hero-banner { background: var(--glass-fill) !important; }
+#t-matrix .card.hero-banner { background: var(--glass-fill) !important; }
 .fno-header { display: flex; justify-content: space-between; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--os-hairline-soft); }
 .fno-header > div:first-child > div:first-child { font: 700 16px/1.3 var(--font-display) !important; letter-spacing: -.03em; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .fno-header svg { display: none; }
@@ -153,6 +164,8 @@
 .fno-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap-compact) !important; }
 .fno-grid > div { padding: 14px 16px !important; border-radius: var(--r-inner) !important; background: var(--l1) !important; border: 1px solid var(--os-hairline-soft) !important; }
 .fno-grid > div > div:first-child { font: 700 11px/1 var(--font-body) !important; letter-spacing: .07em !important; text-transform: uppercase !important; color: var(--t4) !important; border-bottom: 0 !important; padding-bottom: 0 !important; margin-bottom: 12px !important; }
+.fno-grid > div:nth-child(1) > div:first-child { color: var(--fii) !important; }
+.fno-grid > div:nth-child(2) > div:first-child { color: var(--dii) !important; }
 .fno-grid [style*="font-size:12px"][style*="font-weight:700"] { font: 700 12.5px/1.3 var(--font-numeric) !important; font-variant-numeric: tabular-nums; }
 .fno-grid [style*="margin-bottom:12px"], .fno-grid [style*="margin-bottom:16px"] { margin-bottom: 10px !important; }
 .fno-grid [style*="height:5px"] { height: 8px !important; border-radius: 999px !important; background: var(--os-bear-bg) !important; overflow: hidden; }
@@ -188,7 +201,7 @@
 .mc-filters { display: flex; flex-direction: column; gap: var(--gap-tile); margin-bottom: 10px; }
 .mc-presets { display: inline-flex; gap: 4px; align-items: center; }
 .mc-presets .mc-preset { height: 28px; padding: 0 9px; font-size: 11.5px; border-radius: 999px; }
-.mc-presets .mc-preset.active { background: var(--t1); color: var(--bg); border-color: var(--t1); }
+.mc-presets .mc-preset.active { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); }
 .mc-filters .filter-row { gap: 8px; }
 .mc-filters .mc-field { gap: 6px; }
 .mc-filters input[type="date"] { width: 148px; }
@@ -221,7 +234,7 @@
 .mc-sec-empty { grid-column: 1 / -1; padding: 28px; text-align: center; color: var(--t3); font-size: 13.5px; border: 1px dashed var(--os-hairline); border-radius: var(--r-compact); }
 @media (max-width: 1240px) { #sector-grid.sector-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { #sector-grid.sector-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.sector-card { display: flex; flex-direction: column; padding: 14px; min-height: 0; cursor: pointer; overflow: hidden; border-radius: var(--r-compact); background: var(--l1); border-color: var(--os-hairline); box-shadow: var(--card-highlight); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sector-card { display: flex; flex-direction: column; padding: 14px; min-height: 0; cursor: pointer; overflow: hidden; border-radius: var(--r-compact); background: var(--l1); border-color: var(--os-hairline); box-shadow: var(--card-highlight); }
 .sector-card:active { transform: scale(.985); }
 .sc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
 .sc-name { flex: 1; min-width: 0; font: 700 14px/1.3 var(--font-display); letter-spacing: -.025em; color: var(--t1); text-wrap: balance; }
@@ -274,7 +287,7 @@
 .agent-row:hover .agent-share-btn { opacity: 1 !important; }
 
 /* ── Data freshness & archive gaps ── */
-.mc-stale { margin: 0 0 var(--gap-card); padding: 11px 14px; border-radius: var(--r-compact); background: var(--card-sheen), var(--glass-fill); border: 1px solid var(--os-hairline-strong); color: var(--t1); font: 450 13.5px/1.5 var(--font-body); }
+.mc-stale { margin: 0 0 var(--gap-card); padding: 11px 14px; border-radius: var(--r-compact); background: var(--glass-fill); border: 1px solid var(--os-hairline-strong); color: var(--t1); font: 450 13.5px/1.5 var(--font-body); }
 .mc-stale b { font-weight: 650; }
 .mc-stale[hidden] { display: none; }
 .mom-badge.is-stale { opacity: .6; filter: saturate(.4); }
@@ -287,10 +300,10 @@ tr.row-gap td { text-align: center; padding: 7px 12px; font: 500 11.5px/1.3 var(
 
 /* ── Signal Stack score gauges ── */
 .sig-gauge { grid-column: 1 / -1; position: relative; display: block; height: 6px; margin: 8px 0 6px; border-radius: 999px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--os-bear) 55%, transparent), color-mix(in srgb, var(--os-neutral) 40%, transparent) 50%, color-mix(in srgb, var(--os-bull) 55%, transparent)); }
-.sig-gauge::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--t4); opacity: .6; }
+  background: linear-gradient(90deg, color-mix(in srgb, var(--os-bear) 50%, var(--l1)) 50%, color-mix(in srgb, var(--os-bull) 50%, var(--l1)) 50%); }
+.sig-gauge::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--l1); }
 .sig-gauge b { position: absolute; z-index: 1; top: 50%; left: 50%; width: 12px; height: 12px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--t3);
-  box-shadow: 0 0 0 3px var(--l1), 0 1px 4px rgba(0, 0, 0, .35); transition: left .8s var(--os-spring), background .3s; }
+  box-shadow: 0 0 0 3px var(--l1); transition: left .8s var(--os-spring), background .3s; }
 .cmd-signal-stack .signal-row { align-content: center; }
 .cmd-signal-stack .signal-row strong { font-size: 26px; }
 .signal-row.os-hide .sig-gauge { display: none; }
@@ -299,7 +312,7 @@ tr.row-gap td { text-align: center; padding: 7px 12px; font: 500 11.5px/1.3 var(
 .sz-content { max-height: calc(min(88dvh, 820px * var(--mc-zoom, 1)) / var(--mc-zoom, 1)); }
 
 /* Export button sits on the card's top edge so it never covers header controls (range selector, status badge) */
-.cam-btn { top: -15px; right: 22px; box-shadow: var(--ctl-shadow); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.cam-btn { top: -15px; right: 22px; box-shadow: var(--ctl-shadow); }
 
 /* ── Flow Chronicle (js/mc-chronicle.js) ── */
 .fc { margin-bottom: 24px; }
@@ -370,6 +383,13 @@ tr.row-gap td { text-align: center; padding: 7px 12px; font: 500 11.5px/1.3 var(
   #tblDailyArchive .row-expandable td:first-child::after { display: none; }
   #tblDailyArchive .sparkdot { margin-right: 0; }
   .u-cr { display: none; }
+  /* Weekly, monthly, annual: period, FII, DII, combined. Monthly keeps its short NIFTY column too. */
+  :is(#s-weekly, #s-monthly, #s-yearly) table { min-width: 0; }
+  :is(#s-weekly, #s-yearly) :is(th, td):nth-child(5) { display: none; }
+  :is(#s-weekly, #s-monthly, #s-yearly) th { white-space: normal; letter-spacing: .02em; }
+  :is(#s-weekly, #s-monthly, #s-yearly) :is(th, td) { padding-left: 5px; padding-right: 5px; }
+  :is(#s-weekly, #s-monthly, #s-yearly) td { font-size: 12px; letter-spacing: -.02em; }
+  #s-monthly :is(th, td) { padding-left: 3px; padding-right: 3px; }
   .mc-filters .mc-field { grid-template-columns: 1fr; gap: 4px; }
   .momentum-grid em strong { white-space: nowrap; }
   #pagination-controls > div:last-child { width: 100%; justify-content: space-between; }
@@ -382,3 +402,9 @@ tr.row-gap td { text-align: center; padding: 7px 12px; font: 500 11.5px/1.3 var(
   #tblDailyArchive .sparkdot { display: none; }
   #tblDailyArchive td, #tblDailyArchive th { font-size: 11.5px; padding-left: 4px; padding-right: 4px; }
 }
+
+@media (max-width: 380px) { #s-monthly :is(th, td):nth-child(5) { display: none; } }
+
+/* FII blue, DII gold: headings that name one group */
+.iso-section-label.is-fii, .fc-tile:nth-child(2) > span { color: var(--fii); }
+.iso-section-label.is-dii, .fc-tile:nth-child(3) > span { color: var(--dii); }

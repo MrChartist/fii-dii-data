@@ -95,12 +95,16 @@
 
   // ── Alert Settings Modal ─────────────────────────────────────────────────
   async function togglePushNotifications() {
-    if (!swRegistration) {
-      alert('Service Worker not ready yet. Please refresh and try again.');
+    if (!('PushManager' in window) || !('serviceWorker' in navigator)) {
+      mcToast(/iPhone|iPad/.test(navigator.userAgent) ? 'On iPhone, add this site to your Home Screen first, then turn on alerts there.' : 'This browser does not support alerts.');
       return;
     }
-    if (!('PushManager' in window)) {
-      alert('Push notifications are not supported in this browser.');
+    if (!swRegistration) {
+      // The worker may still be starting on a first visit: give it a moment.
+      swRegistration = await Promise.race([navigator.serviceWorker.ready, new Promise(done => setTimeout(done, 4000))]);
+    }
+    if (!swRegistration) {
+      mcToast('Alerts are still loading. Try again in a moment.');
       return;
     }
 
@@ -187,7 +191,7 @@
       closeAlertModal();
     } catch (err) {
       console.error('[PUSH] Save preferences failed:', err);
-      alert('Failed to save preferences. Please try again.');
+      mcToast('Could not save your alert choices. Try again.');
     }
   }
 
@@ -214,7 +218,7 @@
   async function enableAlertsFirstTime() {
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
-      alert('Notification permission denied. Please enable notifications in your browser settings.');
+      mcToast('Notifications are blocked. Allow them for this site in your browser settings.');
       return;
     }
 
@@ -247,7 +251,7 @@
       updateAlertCount();
     } catch (err) {
       console.error('[PUSH] Subscribe error:', err);
-      alert('Failed to enable notifications. Please try again.');
+      mcToast('Could not turn on alerts. Try again.');
     }
   }
 

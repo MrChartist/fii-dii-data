@@ -2,7 +2,7 @@
 
 Product-specific front end. File list: `README.md`.
 
-- `js/dashboard.js` is ~2.6k lines: `grep -n "^function \|^async function \|^// ──"` to find your spot. Splitting it per tab is welcome (see `docs/ARCHITECTURE.md` debts); keep the load order explicit.
+- `js/dashboard.js` is ~2.4k lines: `grep -n "^function \|^async function \|^// ──"` to find your spot. Splitting it per tab is welcome (see `docs/ARCHITECTURE.md` debts); keep the load order explicit.
 - **Net-only sessions** (`d.p === 1` in `/api/history-full`, `_partial` in the data): gross buy/sell is `null`. Render "—", never 0, and keep them out of gross sums. Net-based views (charts, streaks, regimes) include them.
 - Dates in the browser: `MCFresh` (`js/mc-freshness.js`) mirrors `lib/dates.js`; change both together (tests cover both).
 - Dashboard tabs and layout are fair game for redesign. When markers in `scripts/checks/verify_terminal_ui.js` no longer apply, update the list rather than keeping dead markup alive.
@@ -18,3 +18,6 @@ Product-specific front end. File list: `README.md`.
 - **PNG export** (`exportDOM()`): captures the card in place (an off-screen copy came out black) after `MCSettle()` ends any count-up, so an image never holds a half-animated figure. After changing a card, export it once and look at the file.
 - No "Live" pill: freshness is told by the stale banner (`#mcStale`) and the flow-island dot (`MCFresh`).
 - **Flow island** (`#stickyKpi`, `renderStickyKpi()` in `dashboard.js`, styles in `mc.css` §"Flow island"): bottom-centre capsule on desktop with the latest session and a freshness dot; tucks away over the footer; on phones it stays under the top bar because the dock owns the bottom.
+- **Chart colours:** use `themeColor('--os-bull')` and friends, never hex or rgba. `repaintCharts()` redraws every canvas on a theme or palette change; add new charts to it.
+- **Sector chart:** bars or "Size vs flow" bubbles. No line view: sectors are categories, not a sequence. Help text (`SEC_EXPLAIN`) must not quote figures; they go stale.
+- **Messages** go through `mcToast()`, never `alert()`, which freezes the page.

@@ -1,129 +1,48 @@
-# 📈 Mr. Chartist: FII & DII Data — Technical Manual
-**Elite Institutional Money Tracker & Flow Dashboard (V3 — Node.js + Express)**
+# FII & DII Data: user guide
 
-Welcome to the ultimate FII/DII tracking dashboard. This tool provides crystal-clear insights into institutional liquidity flows within the Indian equity markets — combining automated data extraction with visually stunning matrices, heatmaps, sector analytics, and momentum indicators.
+How to read each section of [the dashboard](https://fii-diidata.mrchartist.com/). For code and data flow see [ARCHITECTURE.md](ARCHITECTURE.md); to run it yourself see the [README](../README.md).
 
-![Dashboard Hero Overview](dashboard_hero.png)
+## The basics
 
----
+- **FII/FPI** are foreign institutional investors. **DII** are Indian mutual funds, insurers and banks.
+- Figures are in **₹ crore** (1 crore = 10 million). Plus means net buying, minus means net selling.
+- Cash figures are the exchanges' **provisional** numbers, published around 6 to 7 PM IST on trading days. F&O arrives later the same evening.
+- "—" means the source did not publish that number. It never means zero.
 
-## 🏗️ Architecture Overview
+## FII/DII (home)
 
-```
-┌──────────────────────────────────────────────┐
-│                  Browser (PWA)               │
-│    public/index.html (Single-File SPA)       │
-│    • Chart.js charts & sparklines            │
-│    • 5 tabs: FII/DII, F&O, Analytics,        │
-│      Sectors, Docs                           │
-│    • Zoom modal for sector deep-dives        │
-└────────────────────┬─────────────────────────┘
-                     │ fetch() API calls
-┌────────────────────▼─────────────────────────┐
-│              server.js (Express)             │
-│    • /api/data — Latest FII/DII snapshot     │
-│    • /api/history-full — 800-record history  │
-│    • /api/sectors — 24 sectors + trends      │
-│    • /api/market — Nifty/VIX proxy           │
-│    • /api/refresh — Manual NSE fetch         │
-│    • node-cron: 18:00, 18:30, 19:00 IST      │
-│    • Security headers on all responses       │
-└────────────────────┬─────────────────────────┘
-                     │ read/write JSON
-┌────────────────────▼─────────────────────────┐
-│                 data/ (JSON Store)           │
-│    • history.json — Daily FII/DII records    │
-│    • sectors.json — 24 sectors + historyCr   │
-│    • fetch-log.json — Audit trail            │
-└──────────────────────────────────────────────┘
-```
+| Card | How to read it |
+|---|---|
+| Cash Flow Tape | The latest session against its 20-session average, with month and year to date. The bar shows how the day's activity split between FIIs and DIIs |
+| Signal Replay | The last 30 sessions: both buying, DIIs absorbing FII selling, FIIs buying alone, or both selling |
+| Signal Stack | Scores for recent buying, participation and F&O positioning. The first two run from 0 to 100, with 50 neutral |
+| Momentum Stack | Current streaks, 5-day FII flow, and how many sessions saw FII selling worse than ₹5,000 Cr ("bloodbath") or DII buying above ₹5,000 Cr ("absorb") |
+| F&O Snapshot | Net contracts held by FIIs and DIIs |
+| Sector Rotation | The sectors with the largest inflow and outflow in the latest NSDL fortnight |
 
----
+## F&O
 
-## 🌟 Core Features
+Long means positioned for a rise, short for a fall. Puts are the other way round: a long put gains when the market falls. The long-short ratio is FII index-futures longs divided by shorts; below 1 means net short. The shaded band covers the middle 80% of past readings.
 
-### 1. Fully Autonomous Data Synchronization
-- **Auto-Sync**: `node-cron` fetches NSE FII/DII APIs & F&O CSVs at 6:00, 6:30, 7:00 PM IST (Mon-Fri)
-- **Live Indices**: Frontend fetches NIFTY 50 and INDIA VIX via server-side Yahoo Finance proxy (`/api/market`)
-- **Manual Refresh**: Click "Force Sync" or `POST /api/refresh` to trigger an immediate fetch
+## Analytics
 
-### 2. Deep Derivatives Positioning (F&O)
-- **4-Column Matrices**: Index Futures, Index Calls, Index Puts, Stock Futures — for both FII and DII
-- **Long vs Short Ratio Bars**: Visual positioning indicators for each instrument
-- **Historical Positioning Chart**: 20-period trajectory with mode toggles (FII Futures, Calls, Puts, DII Futures)
+- **Daily, Weekly, Monthly, Annual** change both the chart and the table. An asterisk marks a period still in progress.
+- **Net flows** gives FII, DII and Combined a row each. Select a bar to see that period explained.
+- **Cumulative vs NIFTY** adds up flows from the start of the range you choose.
+- Filters and dates narrow the daily table and highlight the matching days on the chart. **Download CSV** saves what you see.
+- Annual figures use the exchanges' cash-market numbers. NSDL's FPI totals also include IPOs, so they differ.
 
-### 3. Sector Allocation & Zoom Modal
-- **24 Sector Cards**: Data served from `/api/sectors` backend endpoint
-- **Sparkline Trends**: Each card shows a mini 24-fortnight trend chart
-- **Zoom Modal**: Click any card for an interactive Chart.js deep-dive with:
-  - Sector title + Alpha performance badge
-  - 4 stat pills: 1Y Flow, AUM Weight, FII Ownership, Fortnight Flow  
-  - Large interactive chart with hover tooltips
-  - Close via X button, Escape key, or backdrop click
+## Sectors
 
-### 4. Flow Analytics
-- **Interactive Bar Chart**: 8-month FII vs DII flow history
-- **Expandable Row Details**: Click any daily row for a breakdown chart + buy/sell ratios
-- **Smart Filters**: FII Bloodbath (< -₹5k Cr), DII Absorption (> +₹5k Cr), Extreme Divergence
-- **Date Range Filter**: Custom FROM/TO date filtering
-- **CSV Export**: Download filtered data
+Each card shows a sector's share of FPI holdings, its latest fortnight and its history. Select a card for the full chart. **View interactive chart** compares the top 15 as bars, or plots size against 12-month flow.
 
-![Flow Analytics Matrix](matrix.png)
+## Deals
 
-### 5. The Flow Strength Meter & 45-Day Heatmaps
-- Calculates total absolute flow (FII + DII volume) and visually maps aggression percentage
-- Shows *who is pushing the market harder* today
-- **45-Day Heatmaps**: GitHub-style activity grid visualizing flow intensity and identifying deep sell-offs and heavy accumulation.
+A **bulk deal** is one client trading more than 0.5% of a company's shares in a day. A **block deal** is a single negotiated trade of at least ₹10 Cr. A trade that appears on both NSE lists is counted once.
 
-![45-Day Flow Heatmaps](heatmaps.png)
+## Settings and sharing
 
-### 6. Light & Dark Themes
-- **Dark Mode**: OLED-black navy with high-contrast text, ambient background orbs
-- **Light Mode**: Warm off-white with professional data visualization
-- All charts, grids, tooltips, and sparklines adapt automatically
-
-### 7. Social Sharing & Export
-- **Snapshot Full Page**: html2canvas exports the entire screen as high-DPI PNG
-- **Micro-Exports (📷)**: Hover any widget for a camera icon — exports that specific widget watermarked with "by Mr. Chartist"
-- **Post to 𝕏**: Pre-filled tweet with latest Net Flow numbers
-
----
-
-## 🔐 Production Security
-
-All responses include hardened security headers:
-| Header | Value |
-|--------|-------|
-| `X-Content-Type-Options` | `nosniff` |
-| `X-Frame-Options` | `SAMEORIGIN` |
-| `X-XSS-Protection` | `1; mode=block` |
-| `Referrer-Policy` | `strict-origin-when-cross-origin` |
-| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
-
----
-
-## 🔍 SEO & PWA
-
-- **Structured Data**: WebApplication, FAQPage, BreadcrumbList (JSON-LD)
-- **Open Graph**: Full OG tags for Facebook/LinkedIn sharing
-- **Twitter Card**: `summary_large_image` with custom imagery
-- **Canonical URL**: Points to production domain
-- **Robots.txt**: Allows crawling, blocks `/api/` paths
-- **Sitemap**: `sitemap.xml` with daily changefreq
-- **PWA**: Service Worker v5 (network-first, API bypass), manifest with icons
-- **Performance**: Font preloading (no render-blocking @import), ETag caching
-
----
-
-## 📊 Data Sources
-
-| Source | Data | Frequency |
-|--------|------|-----------|
-| NSE `fiidiiTradeReact` API | FII/DII daily cash flows | Every trading day |
-| NSE F&O CSV (`fao_participant_oi_*.csv`) | Participant-wise OI | Every trading day |
-| NSDL FPI Reports | Sector-wise FPI allocation | Every fortnight |
-| Yahoo Finance | Nifty 50 & India VIX | Real-time proxy |
-
----
-
-*Engine by Antigravity — Mr. Chartist Ecosystem*
+- **Customise** (sliders icon): theme, accent, density, motion, and a blue/orange palette.
+- **Menu** (three dots): alerts, install, share, image export and the guided tour.
+- On iPhone, add the site to your Home Screen before turning on alerts.
+- Shortcuts: `1` to `5` sections, `t` theme, `/` search, `?` help.

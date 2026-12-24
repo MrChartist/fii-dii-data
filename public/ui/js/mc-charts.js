@@ -104,8 +104,8 @@
     P.legend.labels.usePointStyle = true; P.legend.labels.pointStyle = 'circle';
     P.legend.labels.boxWidth = 8; P.legend.labels.boxHeight = 8; P.legend.labels.color = t.label;
     Object.assign(P.tooltip, {
-      // Near-opaque: a translucent tooltip over dense bars is unreadable
-      backgroundColor: document.documentElement.getAttribute('data-theme') === 'light' ? 'rgba(255,255,255,0.97)' : 'rgba(20,22,27,0.96)',
+      // Opaque: a translucent tooltip over dense bars is unreadable
+      backgroundColor: cssVar('--surface-solid', '#101828'),
       titleColor: t.text, bodyColor: t.text,
       borderColor: t.hair, borderWidth: 1, cornerRadius: 10, padding: 12,
       boxPadding: 6, usePointStyle: true, bodySpacing: 5, titleMarginBottom: 8, caretPadding: 8, displayColors: false,
@@ -184,11 +184,11 @@
 
   /* ---------- preferences ---------- */
   var ACCENTS = {
-    signal: { l: 'hsl(16 100% 52%)', d: 'hsl(16 100% 60%)', n: 'Signal' },
-    blue:   { l: '#2F6FEB', d: '#5B93FF', n: 'Blue' },
-    indigo: { l: '#5856D6', d: '#7B79F2', n: 'Indigo' },
+    signal: { l: '#2450D8', d: '#8FB0FF', n: 'Royal' },
+    orange: { l: '#B8420B', d: '#FF9A5C', n: 'Orange' },
+    indigo: { l: '#5856D6', d: '#A5A3FF', n: 'Indigo' },
     teal:   { l: '#0B7A8A', d: '#4CC9DE', n: 'Teal' },
-    pink:   { l: '#D6336C', d: '#FF5C8A', n: 'Pink' }
+    pink:   { l: '#D6336C', d: '#FF8FB0', n: 'Pink' }
   };
   var PALETTES = {
     gr: null,
@@ -211,9 +211,9 @@
 
   function applyAccent() {
     var a = ACCENTS[prefs.accent];
-    if (!a || prefs.accent === 'signal') { setProps({ '--os-accent': null, '--os-accent-bg': null, '--mc-accent': null, '--mc-accent-strong': null, '--mc-accent-soft': null, '--mc-accent-ring': null, '--primary': null, '--primary-hover': null }); return; }
+    if (!a || prefs.accent === 'signal') { setProps({ '--os-accent': null, '--os-accent-bg': null, '--mc-accent': null, '--mc-accent-strong': null, '--mc-accent-soft': null, '--mc-accent-ring': null, '--primary': null, '--primary-hover': null, '--accent-fill': null }); return; }
     var c = isDark() ? a.d : a.l;
-    setProps({ '--os-accent': c, '--os-accent-bg': hexA(c, isDark() ? 0.22 : 0.12), '--mc-accent': c, '--mc-accent-strong': c, '--mc-accent-soft': hexA(c, 0.14), '--mc-accent-ring': hexA(c, 0.45), '--primary': c, '--primary-hover': c });
+    setProps({ '--os-accent': c, '--os-accent-bg': hexA(c, isDark() ? 0.22 : 0.12), '--mc-accent': c, '--mc-accent-strong': c, '--mc-accent-soft': hexA(c, 0.14), '--mc-accent-ring': hexA(c, 0.45), '--primary': c, '--primary-hover': c, '--accent-fill': a.l });
   }
   function applyPalette() {
     var p = PALETTES[prefs.palette];

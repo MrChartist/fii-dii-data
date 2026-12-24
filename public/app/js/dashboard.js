@@ -7,6 +7,15 @@
    build understands modern CSS colours (color-mix / color()), which the
    previous one rejected — every export failed with "unsupported color function". */
 let _exporterPromise = null;
+// A colour token from mc.css as plain hex: Chart.js cannot parse newer CSS colour formats when it works out hover shades.
+const _colourCtx = document.createElement('canvas').getContext('2d');
+function themeColor(name) {
+  _colourCtx.fillStyle = '#000';
+  _colourCtx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return _colourCtx.fillStyle;
+}
+const fade = hex => hex + '40'; // light area fill under a line
+
 function loadExporter() {
   if (!_exporterPromise) {
     _exporterPromise = new Promise((resolve, reject) => {
@@ -54,7 +63,7 @@ async function exportDOM(element, namePrefix) {
     const exporter = await loadExporter();
     if (window.MCSettle) MCSettle(); // a half-finished count-up would put a wrong figure in the image
     const canvas = await exporter(element, {
-      backgroundColor: _isLight ? '#F6F5F2' : '#000000',
+      backgroundColor: themeColor('--export-bg'),
       scale: Math.min(4, Math.max(3, window.devicePixelRatio || 1)), // 3x+ so shared snapshots stay sharp on 4K screens
       useCORS: true,
       logging: false,
@@ -502,7 +511,7 @@ function renderDashboard() {
     target.className = `${target.closest('.terminal-shell') ? terminalClass : legacyClass} ${clr(value)}`;
   };
   setLatestMetric('lFii', latest.fn, 'terminal-value', 'num-xl');
-  setLatestMetric('lDii', latest.dn, 'terminal-value terminal-value-sm', 'num-l');
+  setLatestMetric('lDii', latest.dn, 'terminal-value', 'num-l');
   renderFlowContext(latest);
   document.documentElement.removeAttribute('data-loading');
 
@@ -566,7 +575,7 @@ function renderDashboard() {
   const avg5  = Math.round(vel5 / last5.length);
   const vel5El   = document.getElementById('vel5d');
   const vel5Desc = document.getElementById('vel5dDesc');
-  if (vel5El)   { vel5El.innerText = fmt(vel5); vel5El.className = `num-m ${clr(vel5)}`; }
+  if (vel5El)   { vel5El.innerText = fmt(Math.round(vel5)); vel5El.className = `num-m ${clr(vel5)}`; }
   if (vel5Desc) {
     const side = avg5 < 0 ? 'selling' : 'buying';
     vel5Desc.innerHTML = `Avg daily ${side}: <strong>${fmt(avg5)}/day</strong> over the last ${last5.length} sessions.`;
@@ -703,8 +712,8 @@ function renderDashboard() {
 function renderRollupTables() {
   const put = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
   const top = (rows) => Math.max(1, ...rows.map(d => Math.max(Math.abs(d.fn), Math.abs(d.dn))));
-  const flow = (v, max) => `<td class="${fC(v)}">${fmt(v)}${getBar(v, max)}</td>`;
-  const row = (label, d, max, last) => `<tr><td class="fc-period">${label}</td>${flow(d.fn, max)}${flow(d.dn, max)}<td class="${fC(d.fn + d.dn)}"><b>${fmt(d.fn + d.dn)}</b></td>${last}</tr>`;
+  const flow = (v, max) => `<td class="${fC(v)}">${fmtCell(v)}${getBar(v, max)}</td>`;
+  const row = (label, d, max, last) => `<tr><td class="fc-period">${label}</td>${flow(d.fn, max)}${flow(d.dn, max)}<td class="${fC(d.fn + d.dn)}"><b>${fmtCell(d.fn + d.dn)}</b></td>${last}</tr>`;
   const wm = top(weeklyData), mm = top(monthlyData), ym = top(yearlyData);
   put('tbWeekly', weeklyData.map(d => { const s = MCChronicle.signal(d); return row(d.w, d, wm, `<td title="${escapeHtml(s.why)}">${s.word}</td>`); }).join(''));
   put('tbMonthly', monthlyData.map(d => row(d.m, d, mm, d.nc == null ? '<td title="NIFTY closes are not available right now">—</td>' : `<td class="${fC(d.nc)}">${d.nc >= 0 ? '+' : ''}${d.nc.toFixed(1)}%</td>`)).join(''));
@@ -815,7 +824,7 @@ function renderSectorTape() {
   }
   const byInflow = [...SECTOR_DATA].sort((a, b) => b.fortnightCr - a.fortnightCr);
   const byAum = [...SECTOR_DATA].sort((a, b) => b.aumPct - a.aumPct);
-  const byYear = [...SECTOR_DATA].sort((a, b) => b.oneYearCr - a.oneYearCr);
+  const byYear = [...SECTOR_DATA].sort((a, b) => b.oneYearCr - a.oneYearCr).filter(s => !/^(others|unclassified)$/i.test(s.name)); // not a sector anyone can act on
   const outflow = byInflow[byInflow.length - 1];
   const items = [
     ['Top Inflow', byInflow[0].name, _fmtCr(byInflow[0].fortnightCr), 'var(--green)'],
@@ -1036,9 +1045,9 @@ function renderDailyTable() {
           `<div style="font-weight:700;">${dateCell(d.d)}</div>` +
         `</div>` +
       `</td>` +
-      (d.p ? NA_CELL : `<td class="pos" style="opacity:0.88">${fmt(d.fb)}</td><td class="neg" style="opacity:0.88">${fmt(-d.fs)}</td>`) +
+      (d.p ? NA_CELL : `<td class="pos">${fmt(d.fb)}</td><td class="neg">${fmt(-d.fs)}</td>`) +
       `<td class="${fC(d.fn)}" style="font-weight:800">${fmtCell(d.fn)}${getBar(d.fn, 20000)}</td>` +
-      (d.p ? NA_CELL : `<td class="pos" style="opacity:0.88">${fmt(d.db)}</td><td class="neg" style="opacity:0.88">${fmt(-d.ds)}</td>`) +
+      (d.p ? NA_CELL : `<td class="pos">${fmt(d.db)}</td><td class="neg">${fmt(-d.ds)}</td>`) +
       `<td class="${fC(d.dn)}" style="font-weight:800">${fmtCell(d.dn)}${getBar(d.dn, 20000)}</td>` +
       `<td class="${fC(totalLiq)}">${fmtCell(totalLiq)}</td>` +
       `</tr>`;
@@ -1067,7 +1076,7 @@ function renderDailyTable() {
   const psSel = document.getElementById('pageSize'); if (psSel && String(pageSizeDaily) !== psSel.value) psSel.value = String(pageSizeDaily);
 
   // Update pagination UI
-  document.getElementById('pag-start').innerText = startIdx + 1;
+  document.getElementById('pag-start').innerText = paginatedFilteredData.length ? startIdx + 1 : 0;
   document.getElementById('pag-end').innerText = endIdx;
   document.getElementById('pag-total').innerText = paginatedFilteredData.length;
   
@@ -1443,7 +1452,7 @@ function renderDetailChart(idx, d) {
   const ctx = canvas.getContext('2d');
   // Theme lives in data-theme on <html>, not a body class
   const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
-  const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  const gridColor = themeColor('--sep2');
   const textColor = isDark ? '#a0a0a0' : '#666';
 
   if (_activeDetailCharts[idx]) _activeDetailCharts[idx].destroy();
@@ -1455,9 +1464,9 @@ function renderDetailChart(idx, d) {
       datasets: [{
         data: d.p ? [null, null, d.fn, null, null, d.dn, d.fn + d.dn] : [d.fb, -d.fs, d.fn, d.db, -d.ds, d.dn, d.fn + d.dn],
         backgroundColor: [
-          'rgba(10,209,166,0.7)', 'rgba(239,68,68,0.7)', d.fn >= 0 ? 'rgba(10,209,166,0.9)' : 'rgba(239,68,68,0.9)',
-          'rgba(10,209,166,0.7)', 'rgba(239,68,68,0.7)', d.dn >= 0 ? 'rgba(10,209,166,0.9)' : 'rgba(239,68,68,0.9)',
-          (d.fn + d.dn) >= 0 ? 'rgba(10,209,166,0.95)' : 'rgba(239,68,68,0.95)'
+          themeColor('--os-bull'), themeColor('--os-bear'), d.fn >= 0 ? themeColor('--os-bull') : themeColor('--os-bear'),
+          themeColor('--os-bull'), themeColor('--os-bear'), d.dn >= 0 ? themeColor('--os-bull') : themeColor('--os-bear'),
+          (d.fn + d.dn) >= 0 ? themeColor('--os-bull') : themeColor('--os-bear')
         ],
         borderRadius: 4,
         borderSkipped: false,
@@ -1617,8 +1626,8 @@ function renderCumulativeChart(ctx, isLight, gridCol, tickCol, labelCol) {
   });
 
   const datasets = [
-    { label: 'Cumulative FII', data: cumFii, borderColor: isLight ? '#2F6FEB' : '#5B93FF', fill: false, tension: .25, pointRadius: 0, borderWidth: 2, yAxisID: 'y' },
-    { label: 'Cumulative DII', data: cumDii, borderColor: isLight ? '#9A6B1F' : '#E0B872', fill: false, tension: .25, pointRadius: 0, borderWidth: 2, yAxisID: 'y' }
+    { label: 'Cumulative FII', data: cumFii, borderColor: themeColor('--fii'), fill: false, tension: .25, pointRadius: 0, borderWidth: 2, yAxisID: 'y' },
+    { label: 'Cumulative DII', data: cumDii, borderColor: themeColor('--dii'), fill: false, tension: .25, pointRadius: 0, borderWidth: 2, yAxisID: 'y' }
   ];
   const hasNifty = nifty.some(v => v != null);
   if (hasNifty) {
@@ -1666,6 +1675,7 @@ function renderDecode(rows, i, announce) {
   const box = document.getElementById('fcDecode');
   if (!box) return;
   box.setAttribute('aria-live', announce ? 'polite' : 'off'); // speak keyboard moves, not mouse hovers
+  box.hidden = i == null;
   if (i == null) { box.innerHTML = ''; return; }
   const r = rows[i], daily = _historyChartMode === 'daily', unit = { daily: 'session', weekly: 'week', monthly: 'month', annual: 'year' }[_historyChartMode];
   const s = MCChronicle.signal(r, daily), t = MCChronicle.trend(rows, i, unit);
@@ -1695,7 +1705,7 @@ function renderHistoryChart() {
     sumEl.textContent = 'Running total of net flows from the start of the range, with NIFTY 50 on the right axis.';
     if (typeof Chart === 'undefined') return;
     const isLight = document.documentElement.getAttribute('data-theme') === 'light', ink = isLight ? '0,15,8' : '240,237,229';
-    return renderCumulativeChart(document.getElementById('chHistory').getContext('2d'), isLight, `rgba(${ink},.05)`, `rgba(${ink},.5)`, `rgba(${ink},.8)`);
+    return renderCumulativeChart(document.getElementById('chHistory').getContext('2d'), isLight, themeColor('--sep2'), themeColor('--t3'), themeColor('--t2'));
   }
   const rows = chronicleRows(), lit = rows.filter(r => !r.dim);
   const sum = k => fmt(Math.round(lit.reduce((a, r) => a + r[k], 0))), up = lit.filter(r => r.fn > 0).length;
@@ -1710,10 +1720,20 @@ function toggleTheme() {
   const isDark = html.getAttribute('data-theme') === 'dark';
   html.setAttribute('data-theme', isDark ? 'light' : 'dark');
   try { localStorage.setItem('theme', isDark ? 'light' : 'dark'); } catch {}
-  renderHistoryChart();
-  if (chartSector) renderSectorChart();
-  renderCommandCenter();
+  renderCommandCenter(); // charts repaint themselves, see repaintCharts()
 }
+
+// Canvas charts hold copied colours, so redraw them when the theme or the gain/loss palette changes.
+function repaintCharts() {
+  if (dailyData.length) renderHistoryChart();
+  if (fnoHistoryChart) renderFnoHistoryChart();
+  if (_lsRatioChart) renderLsRatioChart();
+  if (chartSector) renderSectorChart();
+  if (Object.keys(sectorSparklines).length) renderSectors();
+}
+let _repaintTimer = 0;
+new MutationObserver(() => { clearTimeout(_repaintTimer); _repaintTimer = setTimeout(repaintCharts, 60); })
+  .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style'] });
 
 
 
@@ -1844,8 +1864,8 @@ function openSectorModal(origIdx) {
   if (sectorZoomChartInstance) sectorZoomChartInstance.destroy();
 
   const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-  const greenColor = isLight ? '#059669' : '#30b86a';
-  const redColor = isLight ? '#DC2626' : '#d94848';
+  const greenColor = themeColor('--os-bull');
+  const redColor = themeColor('--os-bear');
 
   // Net flow per fortnightly NSDL report, oldest first. No history means an empty chart, never an invented one.
   const chartData = Array.isArray(s.historyCr) ? [...s.historyCr] : [];
@@ -1866,18 +1886,18 @@ function openSectorModal(origIdx) {
               segment: {
                   borderColor: ctx => ctx.p1.parsed.y < 0 ? redColor : greenColor,
               },
-              backgroundColor: greenColor + '40',
+              backgroundColor: fade(greenColor),
               fill: {
                   target: 'origin',
-                  above: greenColor + '40',
-                  below: redColor + '40'
+                  above: fade(greenColor),
+                  below: fade(redColor)
               },
               borderWidth: 2.5,
               tension: 0.35,
               pointRadius: 3,
               pointHoverRadius: 7,
               pointBackgroundColor: ctx => ctx.raw < 0 ? redColor : greenColor,
-              pointBorderColor: isLight ? '#fff' : '#1a1e27',
+              pointBorderColor: themeColor('--surface-solid'),
               pointBorderWidth: 2,
               pointHoverBorderWidth: 3,
               pointHoverBackgroundColor: '#fff',
@@ -1890,17 +1910,17 @@ function openSectorModal(origIdx) {
           plugins: {
               legend: { display: false },
               tooltip: {
-                backgroundColor: isLight ? 'rgba(255,255,255,0.97)' : 'rgba(20,24,32,0.98)',
-                titleColor: isLight ? '#6b6158' : '#8B95A5',
-                bodyColor: isLight ? '#1a1612' : '#FFFFFF',
-                borderColor: isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.08)',
+                backgroundColor: themeColor('--surface-solid'),
+                titleColor: themeColor('--t3'),
+                bodyColor: themeColor('--t1'),
+                borderColor: themeColor('--os-hairline-strong'),
                 borderWidth: 1, padding: 14, cornerRadius: 10,
                 displayColors: false,
                 titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: '700' },
                 bodyFont: { family: "'Inter', sans-serif", size: 15, weight: '800' },
                 callbacks: {
                     title: (items) => periods ? 'Fortnight to ' + items[0]?.label : items[0]?.label || '',
-                    label: (ctx) => `Net Flow: ₹${Math.round(ctx.raw).toLocaleString('en-IN')} Cr`
+                    label: (ctx) => 'Net flow: ' + _fmtCr(ctx.raw)
                 }
               }
           },
@@ -1908,18 +1928,18 @@ function openSectorModal(origIdx) {
               x: {
                   grid: { display: false },
                   ticks: {
-                      color: isLight ? 'rgba(0,15,8,0.65)' : 'rgba(240,237,229,0.65)',
+                      color: themeColor('--t3'),
                       font: { size: 11, weight: '600' },
-                      maxRotation: 0, autoSkip: true, autoSkipPadding: 14, maxTicksLimit: 8,
+                      maxRotation: 0, autoSkip: true, autoSkipPadding: 14, maxTicksLimit: window.innerWidth < 640 ? 4 : 8,
                       callback(v) { return this.getLabelForValue(v).replace(/-(\w{3})-20(\d\d)$/, " $1 '$2"); }
                   }
               },
               y: {
-                  grid: { color: isLight ? 'rgba(0,15,8,0.05)' : 'rgba(240,237,229,0.05)', drawBorder: false },
+                  grid: { color: themeColor('--sep2'), drawBorder: false },
                   ticks: {
-                      color: isLight ? 'rgba(0,15,8,0.5)' : 'rgba(240,237,229,0.5)',
+                      color: themeColor('--t3'),
                       font: { size: 11, weight: 'bold' },
-                      callback: v => (v>=0?'+':'') + (Math.abs(v)>=1000?(v/1000).toFixed(1)+'K':v)
+                      callback: v => (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.abs(v) >= 1000 ? +(Math.abs(v) / 1000).toFixed(1) + 'k' : Math.abs(v))
                   }
               }
           }
@@ -1984,8 +2004,8 @@ function drawSectorSparkline(canvasId, sectorObj) {
   }
 
   const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-  const greenColor = isLight ? '#059669' : '#30b86a';
-  const redColor = isLight ? '#DC3545' : '#FF5252';
+  const greenColor = themeColor('--os-bull');
+  const redColor = themeColor('--os-bear');
 
   sectorSparklines[canvasId] = new Chart(ctx, {
     type: 'line',
@@ -1998,11 +2018,11 @@ function drawSectorSparkline(canvasId, sectorObj) {
             borderColor: ctx => ctx.p1.parsed.y < 0 ? redColor : greenColor
         },
         borderWidth: 1.5,
-        backgroundColor: greenColor + '40',
+        backgroundColor: fade(greenColor),
         fill: {
             target: 'origin',
-            above: greenColor + '40',
-            below: redColor + '40'
+            above: fade(greenColor),
+            below: fade(redColor)
         },
         pointRadius: 0,
         pointHoverRadius: 4,
@@ -2018,10 +2038,10 @@ function drawSectorSparkline(canvasId, sectorObj) {
         tooltip: { 
           enabled: true,
           displayColors: false,
-          backgroundColor: isLight ? 'rgba(255,255,255,0.95)' : 'rgba(26,30,39,0.95)',
-          titleColor: isLight ? '#8B95A5' : '#8B95A5',
-          bodyColor: isLight ? '#1a1612' : '#FFFFFF',
-          borderColor: isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.06)',
+          backgroundColor: themeColor('--surface-solid'),
+          titleColor: themeColor('--t3'),
+          bodyColor: themeColor('--t1'),
+          borderColor: themeColor('--os-hairline-strong'),
           borderWidth: 1,
           padding: 10,
           cornerRadius: 8,
@@ -2061,256 +2081,98 @@ let _secMetric    = 'aum';
 let _secChartType = 'bar';
 
 const SEC_EXPLAIN = {
-  aum:  `<strong style="color:var(--blue)">Portfolio Weight (AUM %)</strong> — Each bar shows a sector's share of the <em>total FPI equity AUM in India</em> (NSDL depository data). Financial Services dominates at ~29% because FPIs structurally overweight India's largest banks and NBFCs. Information Technology (~17%) is the second pillar, driven by global tech mandates. The long tail of small sectors below 3% are highly sensitive to FPI flows as even modest buying/selling can swing their weights significantly.`,
-  fort: `<strong style="color:var(--blue)">Fortnight Net Flow (₹ Crore)</strong> — Net FPI inflows (+) and outflows (−) over the most recent 15-day NSDL reporting window. Green bars = FPIs added exposure. Red bars = FPIs reduced exposure. These short-term moves often reflect global risk-on/off sentiment rather than fundamental sector views. Large negative readings in Financial Services are common during global deleveraging episodes.`,
-  '1y': `<strong style="color:var(--blue)">12-Month Net Flow (₹ Crore)</strong> — Cumulative FPI net flows by sector over the rolling 12-month period. This reveals <em>structural allocation shifts</em> — which sectors FPIs have been persistently building or trimming. A sector with a large negative 12-month flow but stable AUM% means DIIs/retail have been absorbing the FPI selling. IT and Healthcare typically see sustained inflows as they attract global tech and pharma mandates.`
+  aum:  'Each bar is the sector’s share of all FPI equity holdings in India, from NSDL’s latest fortnightly report.',
+  fort: 'Net FPI money into (green) or out of (red) each sector during the latest NSDL fortnight.',
+  '1y': 'Net FPI flow per sector added up over the last 12 months of NSDL reports.',
+  scatter: 'Right means a bigger share of FPI holdings; up means more money came in over 12 months. A bigger bubble means a bigger latest fortnight.'
+};
+
+// Names the bubbles it can without two names touching, biggest holdings first.
+const secBubbleNames = {
+  id: 'secBubbleNames',
+  afterDatasetsDraw(chart) {
+    const ctx = chart.ctx, area = chart.chartArea, used = [];
+    ctx.save();
+    ctx.font = '600 11px Inter, sans-serif';
+    ctx.fillStyle = themeColor('--t1');
+    ctx.textBaseline = 'middle';
+    const bubbles = chart.getDatasetMeta(0).data;
+    bubbles.forEach((el, k) => {
+      const raw = chart.data.datasets[0].data[k], name = raw.sector.name, w = ctx.measureText(name).width;
+      let x = el.x + raw.r + 5;
+      if (x + w > area.right) x = el.x - raw.r - 5 - w;
+      const box = [x - 2, el.y - 8, x + w + 2, el.y + 8];
+      if (bubbles.some(b => b !== el && Math.hypot(b.x - Math.max(box[0], Math.min(b.x, box[2])), b.y - Math.max(box[1], Math.min(b.y, box[3]))) < b.options.radius)) return;
+      if (x < area.left || used.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) return;
+      used.push(box);
+      ctx.fillText(name, x, el.y);
+    });
+    ctx.restore();
+  }
 };
 
 function renderSectorChart() {
   const canvas = document.getElementById('chSector');
-  if (!canvas) return;
+  if (!canvas || typeof Chart === 'undefined') return;
+  const metric = _secMetric, bubble = _secChartType === 'scatter', phone = window.innerWidth < 640;
+  const key = { aum: 'aumPct', fort: 'fortnightCr', '1y': 'oneYearCr' }[metric];
+  const known = SECTOR_DATA.filter(s => bubble ? s.aumPct != null && s.oneYearCr != null : s[key] != null);
+  const data = known.sort((a, b) => bubble ? b.aumPct - a.aumPct : Math.abs(b[key]) - Math.abs(a[key])).slice(0, 15);
+  const bull = themeColor('--os-bull'), bear = themeColor('--os-bear'), blue = themeColor('--blue');
+  const tone = v => v >= 0 ? bull : bear;
+  const short = s => phone && s.name.length > 17 ? s.name.slice(0, 16) + '…' : s.name;
+  const axisCr = v => (v < 0 ? '−' : '') + (Math.abs(v) >= 1000 ? Math.round(Math.abs(v) / 1000) + 'k' : Math.abs(v));
+  const detail = s => ['Share of holdings: ' + s.aumPct.toFixed(1) + '%', 'Latest fortnight: ' + _fmtCr(s.fortnightCr), '12 months: ' + _fmtCr(s.oneYearCr)];
+  const peak = Math.max(1, ...data.map(s => Math.abs(s.fortnightCr || 0)));
 
-  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-  const metric  = _secMetric;
-  const ctype   = _secChartType;
+  const dataset = bubble ? {
+    data: data.map(s => ({ x: s.aumPct, y: s.oneYearCr, r: 5 + (phone ? 11 : 19) * Math.sqrt(Math.abs(s.fortnightCr || 0) / peak), sector: s })),
+    backgroundColor: data.map(s => tone(s.oneYearCr)), borderColor: themeColor('--surface-solid'), borderWidth: 2
+  } : {
+    data: data.map(s => s[key]),
+    backgroundColor: data.map(s => metric === 'aum' ? blue : tone(s[key])),
+    borderRadius: 4, borderSkipped: false, maxBarThickness: 24
+  };
+  const grid = { color: themeColor('--sep2'), drawBorder: false };
+  const ticks = { color: themeColor('--t3'), font: { size: 12, weight: '500' } };
+  const title = text => ({ display: true, text, color: themeColor('--t3'), font: { size: 12, weight: '600' } });
 
-  // Build sorted dataset — top 15 by absolute magnitude of selected metric
-  let data = [...SECTOR_DATA];
-  if (metric === 'aum')  data.sort((a, b) => b.aumPct - a.aumPct);
-  if (metric === 'fort') data.sort((a, b) => Math.abs(b.fortnightCr) - Math.abs(a.fortnightCr));
-  if (metric === '1y')   data.sort((a, b) => Math.abs(b.oneYearCr)   - Math.abs(a.oneYearCr));
-  data = data.slice(0, 15);
-
-  // Axis: bar chart → horizontal (better for long sector names); line → vertical
-  const isHoriz = ctype === 'bar';
-
-  // Labels: emoji + short name
-  const labels = data.map(s => s.emoji + ' ' + (s.name.length > 18 ? s.name.slice(0, 16) + '…' : s.name));
-
-  // Values and colours
-  let values, bgColors, borderColors, chartLabel;
-
-  const gBg  = isLight ? 'rgba(8,115,78,0.70)'   : 'rgba(13,212,164,0.70)';
-  const rBg  = isLight ? 'rgba(196,29,41,0.70)'  : 'rgba(240,72,72,0.70)';
-  const gBrd = isLight ? 'rgba(8,115,78,1)'      : 'rgba(13,212,164,1)';
-  const rBrd = isLight ? 'rgba(196,29,41,1)'     : 'rgba(240,72,72,1)';
-  const bBg  = isLight ? 'rgba(105, 91, 184, 0.70)'  : 'rgba(105, 91, 184, 0.70)';
-  const bBrd = isLight ? 'rgba(105, 91, 184, 1)'     : 'rgba(105, 91, 184, 1)';
-
-  let datasets = [];
-  let chartOptions = {};
-
-  // Theme-aware chart colours
-  const gridCol  = isLight ? 'rgba(0,0,0,0.05)'        : 'rgba(255,255,255,0.05)';
-  const tickCol  = isLight ? 'rgba(15,15,14,0.45)'     : 'rgba(239,242,247,0.45)';
-  const labelCol = isLight ? 'rgba(15,15,14,0.70)'     : 'rgba(239,242,247,0.70)';
-
-  if (ctype === 'scatter') {
-    // Advanced Scatter/Bubble Chart: X=AUM, Y=1Y Flow, R=Fortnight Flow
-    datasets = [{
-      label: 'Sector Flow Matrix',
-      data: data.map(s => ({
-        x: s.aumPct,
-        y: s.oneYearCr,
-        r: Math.max(4, Math.sqrt(Math.abs(s.fortnightCr)) * 0.4), // Size bubbles by fortnight intensity
-        sector: s
-      })),
-      backgroundColor: data.map(s => s.oneYearCr >= 0 ? gBg : rBg),
-      borderColor: data.map(s => s.oneYearCr >= 0 ? gBrd : rBrd),
-      borderWidth: 1.5,
-      hoverRadius: 8
-    }];
-
-    chartOptions = {
-      responsive: true,
-      maintainAspectRatio: false,
+  document.getElementById('sec-chart-wrap').style.height = bubble ? (phone ? '420px' : '520px') : Math.max(320, data.length * (phone ? 32 : 36)) + 'px';
+  if (chartSector) chartSector.destroy();
+  chartSector = new Chart(canvas.getContext('2d'), {
+    type: bubble ? 'bubble' : 'bar',
+    data: { labels: bubble ? [] : data.map(short), datasets: [dataset] },
+    plugins: bubble ? [secBubbleNames] : [],
+    options: {
+      responsive: true, maintainAspectRatio: false, indexAxis: bubble ? 'x' : 'y',
+      onClick(evt, hit) { if (hit.length) openSectorModal(SECTOR_DATA.indexOf(data[hit[0].index])); },
+      onHover(evt, hit) { evt.native.target.style.cursor = hit.length ? 'pointer' : ''; },
       plugins: {
         legend: { display: false },
-        tooltip: {
-          backgroundColor: isLight ? 'rgba(255,255,255,0.95)' : 'rgba(26,30,39,0.95)',
-          titleColor: isLight ? '#8B95A5' : '#8B95A5',
-          bodyColor: isLight ? '#384051' : '#FFFFFF',
-          borderColor: isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.06)',
-          borderWidth: 1, padding: 12, cornerRadius: 8,
-          titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: 'bold' },
-          bodyFont: { family: "'Inter', sans-serif", size: 13, weight: '500' },
-          displayColors: false,
-          callbacks: {
-            title: (items) => items[0].raw.sector.emoji + ' ' + items[0].raw.sector.name,
-            label: (ctx) => {
-              const s = ctx.raw.sector;
-              return [
-                `Weight: ${s.aumPct}% of FPI AUM`,
-                `1Y Flow: ${_fmtCr(s.oneYearCr)}`,
-                `15-Day Δ: ${_fmtCr(s.fortnightCr)}`
-              ];
-            }
-          }
-        }
+        tooltip: { displayColors: false, callbacks: { title: items => data[items[0].dataIndex].name, label: ctx => detail(data[ctx.dataIndex]) } }
       },
-      scales: {
-        x: { 
-          title: { display: true, text: 'AUM Weight (%)', color: labelCol, font: {weight: 'bold'} },
-          grid: { color: gridCol }, ticks: { color: tickCol } 
-        },
-        y: { 
-          title: { display: true, text: 'Rolling 12M Net Flow (₹ Cr)', color: labelCol, font: {weight: 'bold'} },
-          grid: { color: gridCol }, ticks: { color: tickCol, callback: v => (v >= 0 ? '+' : '') + (Math.abs(v) >= 1000 ? (v/1000).toFixed(1)+'K' : v) } 
-        }
-      }
-    };
-  } else {
-    // Bar or Line Chart Logic
-    if (metric === 'aum') {
-      values      = data.map(s => s.aumPct);
-      bgColors    = data.map(() => bBg);
-      borderColors = data.map(() => bBrd);
-      chartLabel  = 'FPI Portfolio Weight (%)';
-    } else if (metric === 'fort') {
-      values      = data.map(s => s.fortnightCr);
-      bgColors    = data.map(s => s.fortnightCr >= 0 ? gBg : rBg);
-      borderColors = data.map(s => s.fortnightCr >= 0 ? gBrd : rBrd);
-      chartLabel  = 'Fortnight Net Flow (₹ Cr)';
-    } else {
-      values      = data.map(s => s.oneYearCr);
-      bgColors    = data.map(s => s.oneYearCr >= 0 ? gBg : rBg);
-      borderColors = data.map(s => s.oneYearCr >= 0 ? gBrd : rBrd);
-      chartLabel  = '12-Month Net Flow (₹ Cr)';
-    }
-
-    datasets = [{
-      label: chartLabel,
-      data: values,
-      backgroundColor: ctype === 'bar' ? bgColors : bgColors.map(c => c.replace(/[\d.]+\)$/, '0.12)')),
-      borderColor: borderColors,
-      borderWidth: ctype === 'line' ? 2.5 : 1,
-      borderRadius: ctype === 'bar' ? 4 : 0,
-      borderSkipped: false,
-      pointRadius: ctype === 'line' ? 5 : 0,
-      pointHoverRadius: ctype === 'line' ? 8 : 0,
-      pointBackgroundColor: borderColors,
-      pointBorderColor: '#fff',
-      pointBorderWidth: 1.5,
-      fill: ctype === 'line',
-      tension: 0.35,
-    }];
-
-    chartOptions = {
-      responsive: true,
-      maintainAspectRatio: false,
-      indexAxis: isHoriz ? 'y' : 'x',
-      onClick(evt, elements) {
-        if (!elements.length) return;
-        const idx = elements[0].index;
-        const s = data[idx];
-        if (!s) return;
-        const explainer = document.getElementById('sec-chart-explainer');
-        if (explainer) {
-          const fc  = s.fortnightCr >= 0 ? gBrd : rBrd;
-          const yc  = s.oneYearCr   >= 0 ? gBrd : rBrd;
-          explainer.innerHTML = `
-            <strong style="color:var(--blue)">${s.emoji} ${s.name}</strong>
-            &nbsp;—&nbsp;AUM <strong>${s.aumPct.toFixed(1)}%</strong> of FPI portfolio
-            &nbsp;·&nbsp;Fortnight: <strong style="color:${fc}">${_fmtCr(s.fortnightCr)}</strong>
-            &nbsp;·&nbsp;12-Month: <strong style="color:${yc}">${_fmtCr(s.oneYearCr)}</strong>
-            <span style="float:right; font-size:10px; opacity:0.6;">📅 ${s.lastDate}</span>`;
-        }
-      },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: isLight ? 'rgba(255,255,255,0.95)' : 'rgba(26,30,39,0.95)',
-          titleColor: isLight ? '#8B95A5' : '#8B95A5',
-          bodyColor: isLight ? '#384051' : '#FFFFFF',
-          borderColor: isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.06)',
-          borderWidth: 1,
-          padding: 12,
-          cornerRadius: 8,
-          titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 11, weight: 'bold' },
-          bodyFont: { family: "'Inter', sans-serif", size: 14, weight: 'bold' },
-          displayColors: false,
-          callbacks: {
-            label(ctx) {
-              const v = ctx.raw;
-              if (metric === 'aum') return `  ${v.toFixed(1)}% of FPI portfolio`;
-              return `  ${v >= 0 ? '+' : ''}₹${Math.abs(v).toLocaleString('en-IN')} Cr`;
-            },
-            title(items) { return items[0].label.replace(/^.{1,2}\s/, ''); }
-          }
-        }
-      },
-      scales: isHoriz ? {
-        x: {
-          grid: { color: gridCol, drawBorder: false },
-          ticks: { color: tickCol, font: { size: 12, weight: '600' } },
-        },
-        y: {
-          grid: { display: false },
-          ticks: { color: labelCol, font: { size: 13, weight: '700' }, mirror: false },
-        }
+      scales: bubble ? {
+        x: { title: title('Share of FPI holdings (%)'), grid, ticks },
+        y: { title: title('12-month net flow (₹ Cr)'), grid, ticks: { ...ticks, callback: axisCr } }
       } : {
-        x: {
-          grid: { display: false },
-          ticks: { color: tickCol, font: { size: 12, weight: '600' }, maxRotation: 40, minRotation: 30 },
-        },
-        y: {
-          grid: { color: gridCol, drawBorder: false },
-          ticks: {
-            color: tickCol, font: { size: 13, weight: '700' },
-            callback(v) {
-              if (metric === 'aum') return v + '%';
-              return (v >= 0 ? '+' : '') + (Math.abs(v) >= 1000 ? (v/1000).toFixed(1)+'K' : v);
-            }
-          },
-        }
+        x: { grid, ticks: { ...ticks, maxTicksLimit: phone ? 4 : 8, callback: v => metric === 'aum' ? v + '%' : axisCr(v) } },
+        y: { grid: { display: false }, ticks: { color: themeColor('--t1'), font: { size: phone ? 11 : 13, weight: '600' } } }
       }
-    };
-  }
-
-  // Dynamic canvas height - ZOOMED IN
-  const wrap = document.getElementById('sec-chart-wrap');
-  if (wrap && ctype !== 'scatter') wrap.style.height = isHoriz ? Math.max(450, data.length * 42) + 'px' : '450px';
-  if (wrap && ctype === 'scatter') wrap.style.height = '550px';
-
-  if (chartSector) { chartSector.destroy(); chartSector = null; }
-
-  const ctx = canvas.getContext('2d');
-  chartSector = new Chart(ctx, {
-    type: ctype === 'scatter' ? 'bubble' : ctype,
-    data: {
-      labels: ctype === 'scatter' ? [] : labels,
-      datasets: datasets
-    },
-    options: chartOptions
+    }
   });
-
-  // Update explainer text (metric-level explanation)
-  const explainer = document.getElementById('sec-chart-explainer');
-  if (ctype !== 'scatter' && explainer && !explainer.innerHTML.includes('strong style="color:var(--blue)">' + data[0]?.emoji)) {
-    explainer.innerHTML = SEC_EXPLAIN[metric] || '';
-  } else if (ctype === 'scatter' && explainer) {
-    explainer.innerHTML = `<strong style="color:var(--primary)">Scatter Math Matrix</strong> — Visualizing flow magnitudes vs AUM weight mapping. Bubble size represents 15-day flow intensity.`;
-  }
+  document.getElementById('sec-chart-explainer').textContent = SEC_EXPLAIN[bubble ? 'scatter' : metric];
+  document.getElementById('sec-chart-metrics').hidden = bubble;
 }
 
 function switchSectorMetric(m) {
   _secMetric = m;
-  ['aum', 'fort', '1y'].forEach(k => {
-    const el = document.getElementById('sc-m-' + k);
-    if (el) el.classList.toggle('active', k === m);
-  });
-  // Reset explainer to metric-level text on metric switch
-  const explainer = document.getElementById('sec-chart-explainer');
-  if (explainer && _secChartType !== 'scatter') explainer.innerHTML = SEC_EXPLAIN[m] || '';
+  ['aum', 'fort', '1y'].forEach(k => document.getElementById('sc-m-' + k).classList.toggle('active', k === m));
   renderSectorChart();
 }
 
 function switchSectorChartType(t) {
   _secChartType = t;
-  ['bar', 'line', 'scatter'].forEach(k => {
-    const el = document.getElementById('sc-t-' + k);
-    if (el) el.classList.toggle('active', k === t);
-  });
+  ['bar', 'scatter'].forEach(k => document.getElementById('sc-t-' + k).classList.toggle('active', k === t));
   renderSectorChart();
 }
 
@@ -2342,8 +2204,8 @@ function renderLsRatioChart() {
   }
 
   const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-  const tickCol = isLight ? 'rgba(0,15,8,0.5)' : 'rgba(240,237,229,0.5)';
-  const gridCol = isLight ? 'rgba(0,15,8,0.05)' : 'rgba(240,237,229,0.05)';
+  const tickCol = themeColor('--t3');
+  const gridCol = themeColor('--sep2');
 
   if (_lsRatioChart) _lsRatioChart.destroy();
   _lsRatioChart = new Chart(canvas.getContext('2d'), {
@@ -2352,8 +2214,8 @@ function renderLsRatioChart() {
       labels,
       datasets: [
         { label: 'Long-Short Ratio', data: ratios, borderColor: isLight ? '#7c3aed' : '#a78bfa', backgroundColor: 'rgba(139,92,246,0.08)', fill: true, tension: .25, pointRadius: 0, borderWidth: 2 },
-        { label: '90th pctile', data: labels.map(() => p90), borderColor: 'rgba(239,68,68,0.45)', borderDash: [4, 4], pointRadius: 0, borderWidth: 1, fill: false },
-        { label: '10th pctile', data: labels.map(() => p10), borderColor: 'rgba(10,209,166,0.45)', borderDash: [4, 4], pointRadius: 0, borderWidth: 1, fill: '-1', backgroundColor: isLight ? 'rgba(0,15,8,0.03)' : 'rgba(240,237,229,0.03)' }
+        { label: '90th pctile', data: labels.map(() => p90), borderColor: themeColor('--os-bear'), borderDash: [4, 4], pointRadius: 0, borderWidth: 1, fill: false },
+        { label: '10th pctile', data: labels.map(() => p10), borderColor: themeColor('--os-bull'), borderDash: [4, 4], pointRadius: 0, borderWidth: 1, fill: '-1', backgroundColor: isLight ? 'rgba(0,15,8,0.03)' : 'rgba(240,237,229,0.03)' }
       ]
     },
     options: {
@@ -2381,9 +2243,9 @@ function renderFnoHistoryChart(mode = _fnoHistoryMode) {
   if(!canvas) return;
   
   const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-  const gridCol = isLight ? 'rgba(0,15,8,0.05)' : 'rgba(240,237,229,0.05)';
-  const tickCol = isLight ? 'rgba(0,15,8,0.5)'  : 'rgba(240,237,229,0.5)';
-  const labelCol= isLight ? 'rgba(0,15,8,0.8)'  : 'rgba(240,237,229,0.8)';
+  const gridCol = themeColor('--sep2');
+  const tickCol = themeColor('--t3');
+  const labelCol= themeColor('--t2');
   
   // Use exact theme dynamic variables
   const getVar = c => getComputedStyle(document.documentElement).getPropertyValue(c).trim();
@@ -2450,9 +2312,7 @@ function renderFnoHistoryChart(mode = _fnoHistoryMode) {
       type: 'bar',
       label: 'Net Positioning',
       data: netData,
-      backgroundColor: netData.map(v => v >= 0 ? (isLight ? 'rgba(5, 150, 105, 0.2)' : 'rgba(5, 150, 105, 0.3)') : (isLight ? 'rgba(220, 38, 38, 0.2)' : 'rgba(220, 38, 38, 0.3)')),
-      borderColor: netData.map(v => v >= 0 ? brandGreen : brandRed),
-      borderWidth: 1,
+      backgroundColor: themeColor(/dii/i.test(_fnoHistoryMode) ? '--dii' : '--fii'),
       borderRadius: 4,
       barPercentage: 0.6,
       order: 3
@@ -2470,10 +2330,10 @@ function renderFnoHistoryChart(mode = _fnoHistoryMode) {
       plugins: {
         legend: { display: true, position: 'bottom', labels: { color: labelCol, font: {size: 11, family: "'Plus Jakarta Sans', sans-serif", weight: 'bold'}, usePointStyle: true, boxWidth: 8 } },
         tooltip: {
-          backgroundColor: isLight ? 'rgba(255,255,255,0.95)' : 'rgba(26,30,39,0.98)',
-          titleColor: isLight ? '#8B95A5' : '#8B95A5',
-          bodyColor: isLight ? '#384051' : '#FFFFFF',
-          borderColor: isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.06)',
+          backgroundColor: themeColor('--surface-solid'),
+          titleColor: themeColor('--t3'),
+          bodyColor: themeColor('--t1'),
+          borderColor: themeColor('--os-hairline-strong'),
           borderWidth: 1, padding: 12, cornerRadius: 8,
           titleFont: { family: "'Plus Jakarta Sans', sans-serif", size: 12, weight: 'bold' },
           bodyFont: { family: "'Inter', sans-serif", size: 13, weight: 'bold' },

@@ -1,5 +1,6 @@
 'use strict';
 /** Express app factory: middleware → agent-ready → pages/static → API routes. Order is significant. */
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const compression = require('compression');
@@ -29,6 +30,12 @@ function createApp() {
 
     require('./routes/pages')(app);
     for (const r of ['admin', 'data', 'push', 'system', 'market', 'agents']) require(`./routes/${r}`)(app);
+
+    // Anything unmatched: JSON for API callers, a real page for people
+    app.use((req, res) => {
+        if (req.path.startsWith('/api/') || !req.accepts('html')) return res.status(404).json({ error: 'Not found' });
+        res.status(404).sendFile(path.join(__dirname, '..', 'public', '404.html'));
+    });
     return app;
 }
 
