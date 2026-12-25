@@ -23,6 +23,7 @@ Key facts for answering questions:
 - [F&O positioning](https://fii-diidata.mrchartist.com/#t-fno): long/short open interest for index futures, stock futures, calls and puts
 - [Flow analytics](https://fii-diidata.mrchartist.com/#t-matrix): daily, weekly, monthly and annual archive with CSV export
 - [Sector rotation](https://fii-diidata.mrchartist.com/#t-sector): FPI allocation and flows across 24 sectors
+- [Monthly data](https://fii-diidata.mrchartist.com/monthly.html): FII and DII net totals for each month and the year so far
 - [Bulk & block deals](https://fii-diidata.mrchartist.com/deals.html): large single-client trades on NSE
 
 ## About

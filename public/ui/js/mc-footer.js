@@ -11,7 +11,7 @@
     products: [
       ['All products', SITE + '/products'], ['Investology', 'https://investology.mrchartist.com/'], ['Trading Books', SITE + '/books'],
       ['Scanner Pro', 'https://scanner.mrchartist.com'], ['IPO Decode', 'https://ipodecode.mrchartist.com'], ['OptionsDesk', 'https://optionsdesk.mrchartist.com'],
-      ['TradeBook', 'https://tradebook.mrchartist.com'], ['NISM Exams', SITE + '/nism-exams'], ['FundaDesk', 'https://funda.mrchartist.com']
+      ['TradeBook', 'https://tradebook.mrchartist.com'], ['NISM Exams', 'https://nismexam.mrchartist.com'], ['FundaDesk', 'https://funda.mrchartist.com']
     ],
     resources: [
       ['Market Academy', SITE + '/learn'], ['Research Hub', SITE + '/research'], ['Market Radar', SITE + '/market-radar'], ['ChartBook Archive', SITE + '/research/archive'],

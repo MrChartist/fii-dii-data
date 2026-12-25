@@ -42,4 +42,16 @@ async function fetchLargeDeals(get = axios.get) {
     return out;
 }
 
-module.exports = { fetchLargeDeals, parseDeals };
+// One copy for the page and the API, refreshed after 30 minutes; if NSE does not answer, the last good copy is served.
+const FRESH_MS = 30 * 60 * 1000;
+let cache = { data: null, ts: 0 }, loading = null;
+function latestDeals() {
+    if (cache.data && Date.now() - cache.ts < FRESH_MS) return Promise.resolve(cache.data);
+    loading = loading || fetchLargeDeals()
+        .then(data => { cache = { data, ts: Date.now() }; return data; })
+        .catch(err => { if (cache.data) return cache.data; throw err; })
+        .finally(() => { loading = null; });
+    return loading;
+}
+
+module.exports = { fetchLargeDeals, latestDeals, parseDeals };

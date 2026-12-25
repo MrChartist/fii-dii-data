@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
 const { DATA_DIR } = require('../../lib/store');
-const { fetchLargeDeals } = require('../services/large-deals');
+const { latestDeals } = require('../services/large-deals');
 module.exports = function mount(app) {
     // Nifty 50 daily close history (Yahoo proxy, cached 1h) — powers the
     // cumulative-flows-vs-Nifty overlay on the dashboard
@@ -40,15 +40,10 @@ module.exports = function mount(app) {
     });
 
     // NSE bulk/block deals, cached 30 min (services/large-deals.js)
-    let _dealsCache = { data: null, ts: 0 };
     app.get('/api/large-deals', async (req, res) => {
         try {
-            if (!_dealsCache.data || Date.now() - _dealsCache.ts >= 30 * 60 * 1000) {
-                _dealsCache = { data: await fetchLargeDeals(), ts: Date.now() };
-            }
-            res.json(_dealsCache.data);
+            res.json(await latestDeals());
         } catch (err) {
-            if (_dealsCache.data) return res.json(_dealsCache.data); // stale ok
             res.status(502).json({ error: 'Large deals unavailable', detail: err.message });
         }
     });

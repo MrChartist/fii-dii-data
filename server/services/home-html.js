@@ -34,6 +34,7 @@ function todaySection(latest, faq) {
     return `<section class="card" id="fii-dii-today" aria-labelledby="fii-dii-today-h" style="margin-top:var(--gap-card);padding:var(--pad-card)">
     <h2 class="c-title" id="fii-dii-today-h">FII DII data today: ${esc(latest.date)}</h2>
     <p class="c-sub">On ${esc(latest.date)}, FIIs ${side(latest.fii_net_cr)} a net ${crore(latest.fii_net_cr)} and DIIs ${side(latest.dii_net_cr)} a net ${crore(latest.dii_net_cr)} of Indian shares in the cash market. Together that is a net ${signed(latest.combined_net_cr)} crore. These are NSE's provisional figures.</p>
+    <p class="c-sub" style="margin-top:10px">More: <a href="/monthly.html">FII DII monthly data</a> · <a href="/deals.html">NSE bulk and block deals</a> · <a href="/about.html">Where the data comes from</a></p>
     ${questions}
   </section>`;
 }
@@ -49,10 +50,10 @@ function withToday(html, views) {
     return out;
 }
 
-/** The sitemap with the homepage dated by the latest session. */
+/** The sitemap with the pages that change every session dated by the latest session. */
 function datedSitemap(xml, views) {
     const latest = views.latest(), iso = isoDate(latest && latest.date);
-    return iso ? xml.replace(/<lastmod>[^<]*<\/lastmod>/, `<lastmod>${iso}</lastmod>`) : xml;
+    return iso ? xml.replace(/<lastmod>[^<]*<\/lastmod>/g, `<lastmod>${iso}</lastmod>`) : xml;
 }
 
-module.exports = { withToday, datedSitemap, isoDate };
+module.exports = { withToday, datedSitemap, isoDate, esc, crore, signed, side, cell };

@@ -53,7 +53,7 @@
         name: 'FII & DII Data', head: 'Dashboard',
         blurb: 'Daily FII and DII cash flows, derivatives positioning, sector rotation and large deals for Indian equities, in one place. Free, fast and updated every evening after the close.',
         tagline: MCBrand.tagline || 'Read the market before you trade it.',
-        links: [['FII/DII flows', '/#t-hero'], ['F&amp;O positioning', '/#t-fno'], ['Flow analytics', '/#t-matrix'], ['Sector rotation', '/#t-sector'], ['Bulk &amp; block deals', '/deals.html']]
+        links: [['FII/DII flows', '/#t-hero'], ['F&amp;O positioning', '/#t-fno'], ['Flow analytics', '/#t-matrix'], ['Monthly data', '/monthly.html'], ['Sector rotation', '/#t-sector'], ['Bulk &amp; block deals', '/deals.html']]
       }
     });
   }

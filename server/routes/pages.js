@@ -7,9 +7,33 @@ const { PUBLIC_DIR } = require('../config');
 const { getLatestData, getHistoryData, getSectorData } = require('../services/feed');
 const { createViews } = require('../../agent-ready');
 const { withToday, datedSitemap } = require('../services/home-html');
+const { withMonthly, withDeals } = require('../services/page-html');
+const { latestDeals } = require('../services/large-deals');
+
+const HISTORY_ROWS = 800;   // more than the 24 months /monthly.html lists
+const DEALS_WAIT_MS = 1500; // a slow NSE must not hold the page; its script loads the deals anyway
 
 module.exports = function mount(app) {
     const views = createViews({ getHistoryData, getSectorData });
+
+    const send = (res, html) => res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, must-revalidate' }).send(html);
+    const page = (name) => fs.readFileSync(path.join(PUBLIC_DIR, name), 'utf8');
+
+    // Short addresses people type or share. Not /index.html: the service worker keeps that copy for offline use,
+    // and a browser refuses a redirected answer there (its canonical already names /).
+    app.get(['/deals', '/monthly', '/about', '/contact', '/terms', '/privacy'], (req, res) =>
+        res.redirect(301, req.path.replace(/\/$/, '') + '.html' + (req.url.match(/\?.*$/) || [''])[0]));
+
+    app.get('/monthly.html', (req, res, next) => {
+        try { send(res, withMonthly(page('monthly.html'), getHistoryData(HISTORY_ROWS))); } catch (err) { console.error('[SERVER] Monthly page failed:', err); next(); }
+    });
+
+    app.get('/deals.html', async (req, res, next) => {
+        try {
+            const deals = await Promise.race([latestDeals().catch(() => null), new Promise(done => setTimeout(done, DEALS_WAIT_MS, null))]);
+            send(res, withDeals(page('deals.html'), deals));
+        } catch (err) { console.error('[SERVER] Deals page failed:', err); next(); }
+    });
 
     // The homepage's date in the sitemap is the latest session's, not a date someone has to remember to change
     app.get('/sitemap.xml', (req, res, next) => {
