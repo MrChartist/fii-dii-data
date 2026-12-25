@@ -21,7 +21,7 @@ for (const f of pages) {
     const desc = tag(h, /<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i);
     if (!desc) E(f, 'missing meta description'); else if (desc.length < 70 || desc.length > 170) W(f, `description ${desc.length} chars (aim 70–160)`);
     if (!/<link[^>]+rel=["']canonical["']/i.test(h)) E(f, 'missing canonical');
-    for (const og of ['og:title', 'og:description', 'og:image']) if (!new RegExp(`property=["']${og}["']`, 'i').test(h)) W(f, `missing ${og}`);
+    for (const og of ['og:title', 'og:description', 'og:image', 'og:url']) if (!new RegExp(`property=["']${og}["']`, 'i').test(h)) W(f, `missing ${og}`);
     const h1s = (h.match(/<h1[\s>]/gi) || []).length;
     if (h1s !== 1) W(f, `${h1s} <h1> tags (want exactly 1)`);
     for (const m of h.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {

@@ -20,7 +20,7 @@ test('months add up, a part-covered first month is left out, and a year needs ev
 test('the monthly page states its figures without JavaScript, and says so when there are none', () => {
     const html = withMonthly(read('monthly.html'), [day('01-Dec-2026', -1000.6, 2000)]);
     assert.match(html, /In December 2026 so far \(1 session\), FIIs sold a net ₹1,001 crore and DIIs bought a net ₹2,000 crore/);
-    assert.match(html, /<td>December 2026\*<\/td><td class="neg">-1,001<\/td><td class="pos">\+2,000<\/td><td class="pos">\+999<\/td><td>1<\/td>/);
+    assert.match(html, /<td>Dec 2026\*<\/td><td class="neg">-1,001<\/td><td class="pos">\+2,000<\/td><td class="pos">\+999<\/td><td>1<\/td>/);
     assert.match(withMonthly(read('monthly.html'), []), /not available right now/);
 });
 

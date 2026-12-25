@@ -21,7 +21,7 @@ function monthlyTotals(history) {
         if (!day || !Number.isFinite(r.fii_net) || !Number.isFinite(r.dii_net)) continue;
         const [, dd, mon, year] = /^(\d{2})-([A-Z][a-z]{2})-(\d{4})$/.exec(r.date);
         const index = MONTH.findIndex(m => m.startsWith(mon)), key = Number(year) * 12 + index;
-        const m = months.get(key) || { key, year: Number(year), label: `${MONTH[index]} ${year}`, sessions: 0, first: 31, fii: 0, dii: 0 };
+        const m = months.get(key) || { key, year: Number(year), label: `${MONTH[index]} ${year}`, short: `${mon} ${year}`, sessions: 0, first: 31, fii: 0, dii: 0 };
         m.sessions++; m.fii += r.fii_net; m.dii += r.dii_net; m.first = Math.min(m.first, Number(dd));
         months.set(key, m);
         if (oldest === null || key < oldest) oldest = key;
@@ -48,7 +48,7 @@ function withMonthly(html, history) {
     if (!months.length) return html;
     const now = months[0], year = yearSoFar(months);
     const intro = `<p>In ${esc(now.label)} so far (${count(now.sessions)}), ${flows(now)} of Indian shares in the cash market.${year ? ` In ${year.year} so far (${count(year.sessions)}), ${flows(year)}.` : ''}</p>`;
-    const rows = months.map(m => `<tr><td>${esc(m.label)}${m.current ? '*' : ''}</td>${cell(m.fii)}${cell(m.dii)}${cell(m.fii + m.dii)}<td>${m.sessions}</td></tr>`).join('');
+    const rows = months.map(m => `<tr><td>${esc(m.short)}${m.current ? '*' : ''}</td>${cell(m.fii)}${cell(m.dii)}${cell(m.fii + m.dii)}<td>${m.sessions}</td></tr>`).join('');
     return html.replace('<!-- MONTHLY-INTRO -->', () => intro)
         .replace(/(<tbody id="monthly-body">)[\s\S]*?(<\/tbody>)/, (_, open, close) => open + rows + close);
 }
