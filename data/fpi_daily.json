@@ -1,6 +1,20 @@
 {
-  "fetched_at": "2026-12-24T21:29:13.517Z",
+  "fetched_at": "2026-12-25T09:07:43.635Z",
   "source": "latest",
-  "rows": [],
-  "latest": null
+  "rows": [
+    {
+      "date": "24-Dec-2026",
+      "equity_net": 1180.22,
+      "debt_net": 4796.5,
+      "hybrid_net": 36.79,
+      "total_net": 6013.51
+    }
+  ],
+  "latest": {
+    "date": "24-Dec-2026",
+    "equity_net": 1180.22,
+    "debt_net": 4796.5,
+    "hybrid_net": 36.79,
+    "total_net": 6013.51
+  }
 }
