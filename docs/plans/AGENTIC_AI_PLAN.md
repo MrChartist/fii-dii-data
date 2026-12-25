@@ -2,7 +2,7 @@
 
 > **From Institutional Flow Dashboard → Autonomous Regime Detection Engine**
 >
-> Built by [Mr. Chartist](https://mrchartist.com) — SEBI Registered Research Analyst (INH000015297)
+> Built by [Mr. Chartist](https://mrchartist.com) — SEBI Registered Research Analyst (INH000029528)
 >
 > 🌐 **Live:** [fii-diidata.mrchartist.com](https://fii-diidata.mrchartist.com/)
 
@@ -357,5 +357,5 @@ CREATE TABLE agent_state (
 
 ---
 
-*Part of the Mr. Chartist Agentic AI Ecosystem · SEBI RA INH000015297*
+*Part of the Mr. Chartist Agentic AI Ecosystem · SEBI RA INH000029528*
 *Last Updated: April 2026*

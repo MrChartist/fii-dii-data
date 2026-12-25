@@ -30,7 +30,7 @@
   };
 
   var SEBI = {
-    trade: 'INVESTOLOGY', reg: 'INH000015297', validity: 'Mar 01, 2024 &mdash; Perpetual',
+    trade: 'INVESTOLOGY', reg: 'INH000029528', validity: 'Aug 10, 2026 &mdash; Perpetual',
     address: 'VO 872, WeWork NESCO IT Park, 10th Floor, Building 4, Western Express Highway, Goregaon (East), Mumbai, Maharashtra 400063',
     disclaimer: 'Investment in securities market are subject to market risks. Read all related documents carefully before investing. Registration granted by SEBI and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors. Educational material is distinct from regulated research. Read the applicable research disclosures and client terms before using a research service.'
   };

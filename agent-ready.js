@@ -117,7 +117,7 @@ function buildMarkdown(views) {
     const l = views.latest(), rec = views.recent(10), f = views.fno(), s = views.sectors(5);
     const out = [];
     out.push('# FII & DII Data — Indian institutional money flows', '');
-    out.push('Daily FII/FPI and DII cash flows, F&O positioning and FPI sector rotation for Indian equities, by Mr. Chartist (Investology, SEBI Registered Research Analyst INH000015297).', '');
+    out.push('Daily FII/FPI and DII cash flows, F&O positioning and FPI sector rotation for Indian equities, by Mr. Chartist (Investology, SEBI Registered Research Analyst INH000029528).', '');
     if (l) {
         out.push(`## Latest session: ${l.date}`, '');
         out.push(`- **FII/FPI net:** ${cr(l.fii_net_cr)} ${l.fii_buy_cr == null ? '' : ` (bought ₹${l.fii_buy_cr.toLocaleString('en-IN')} Cr, sold ₹${l.fii_sell_cr.toLocaleString('en-IN')} Cr)`}`);
