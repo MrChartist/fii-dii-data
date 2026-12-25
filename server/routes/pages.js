@@ -4,9 +4,21 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const { PUBLIC_DIR } = require('../config');
-const { getLatestData } = require('../services/feed');
+const { getLatestData, getHistoryData, getSectorData } = require('../services/feed');
+const { createViews } = require('../../agent-ready');
+const { withToday, datedSitemap } = require('../services/home-html');
 
 module.exports = function mount(app) {
+    const views = createViews({ getHistoryData, getSectorData });
+
+    // The homepage's date in the sitemap is the latest session's, not a date someone has to remember to change
+    app.get('/sitemap.xml', (req, res, next) => {
+        try {
+            const xml = fs.readFileSync(path.join(PUBLIC_DIR, 'sitemap.xml'), 'utf8');
+            res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(datedSitemap(xml, views));
+        } catch (err) { console.error('[SERVER] Sitemap date failed:', err); next(); }
+    });
+
     // Dynamic Root Route for OG Tags (MUST be before express.static)
     app.get('/', (req, res, next) => {
         // If it's explicitly not a GET for root, pass it
@@ -47,6 +59,8 @@ module.exports = function mount(app) {
                 /<meta name="twitter:description" content="[^"]+">/,
                 `<meta name="twitter:description" content="${dynamicDesc}">`
             );
+
+            html = withToday(html, views);
 
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
             res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate'); // Stale-while-revalidate strategy
