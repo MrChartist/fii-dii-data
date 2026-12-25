@@ -40,6 +40,14 @@ for (const f of pages) {
 }
 if (!/sitemap:/i.test(fs.readFileSync(path.join(PUB, 'robots.txt'), 'utf8'))) E('robots.txt', 'no Sitemap: line');
 
+// The registration SEBI's register shows (CLAUDE.md, "SEBI details"): the earlier firm's number, date and office must not return
+const SEBI_NO = 'INH000029528', EARLIER = /INH000015297|WeWork|1 March 2024|Mar 01, 2024/;
+for (const f of ['index.html', 'about.html', 'contact.html', 'terms.html', 'privacy.html', 'llms.txt', 'ui/js/mc-footer.js']) {
+    const h = fs.readFileSync(path.join(PUB, f), 'utf8');
+    if (EARLIER.test(h)) E(f, `has the earlier SEBI details: ${h.match(EARLIER)[0]}`);
+    if (f !== 'privacy.html' && !h.includes(SEBI_NO)) E(f, `does not give the SEBI registration ${SEBI_NO}`);
+}
+
 warns.forEach(w => console.log('WARN  ' + w)); errors.forEach(e => console.log('ERROR ' + e));
 console.log(`SEO audit: ${pages.length} pages, ${errors.length} errors, ${warns.length} warnings`);
 process.exit(errors.length ? 1 : 0);

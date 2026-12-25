@@ -30,3 +30,14 @@ Indian institutional-flow dashboard: FII/FPI + DII cash flows, F&O participant O
 
 ## Commands
 `npm start` · `npm test` · `npm run seo` · `npm run consistency` (is the site showing the newest published session? do the data files agree?) · `npm run gaps` · `npm run fetch` · `npm run agent:all` · `node scripts/backfill/backfill_net_archives.js --dry`
+
+## SEBI details
+
+Write them as SEBI's register shows them (read 25 Dec 2026; `npm run seo` checks the pages):
+
+- Registered name: Investology Quant Data Services Private Limited (trade name INVESTOLOGY)
+- Research Analyst registration: INH000029528, valid from 10 August 2026, perpetual
+- Registered office: A-001, Ground Floor, Satsang-III Poonam Sagar Complex, Mira Road (East), Thane, Maharashtra 401107
+- Register entry: https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&intmId=14&regno=INH000029528
+
+INH000015297 (from 1 March 2024) was the earlier partnership firm's. Never use it, or its date, for the present registration.

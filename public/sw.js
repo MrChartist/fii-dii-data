@@ -5,7 +5,7 @@
  * The dashboard is inherently a live-data app, so we prioritize fresh network responses.
  */
 
-const CACHE_NAME = 'mrchartist-v38';
+const CACHE_NAME = 'mrchartist-v39';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
