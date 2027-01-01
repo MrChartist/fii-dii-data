@@ -1,20 +1,20 @@
 {
-  "fetched_at": "2026-12-31T22:11:03.787Z",
+  "fetched_at": "2027-01-01T09:54:29.602Z",
   "source": "latest",
   "rows": [
     {
-      "date": "31-Dec-2026",
-      "equity_net": 1698.26,
-      "debt_net": 836.31,
-      "hybrid_net": -13.33,
-      "total_net": 2521.24
+      "date": "01-Jan-2027",
+      "equity_net": 273.37,
+      "debt_net": 468.31,
+      "hybrid_net": -21.65,
+      "total_net": 720.03
     }
   ],
   "latest": {
-    "date": "31-Dec-2026",
-    "equity_net": 1698.26,
-    "debt_net": 836.31,
-    "hybrid_net": -13.33,
-    "total_net": 2521.24
+    "date": "01-Jan-2027",
+    "equity_net": 273.37,
+    "debt_net": 468.31,
+    "hybrid_net": -21.65,
+    "total_net": 720.03
   }
 }
